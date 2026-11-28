@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet'
+import { MapContainer, Marker, useMapEvents } from 'react-leaflet'
+import MapTileLayer from './MapTileLayer'
 import L from 'leaflet'
 import FitBounds from './FitBounds'
 
@@ -63,10 +64,7 @@ export default function MapEditor({ value, onChange }) {
           style={{ height: '100%', width: '100%' }}
           className="z-0 collection-map"
         >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
+          <MapTileLayer />
           <FitBounds markers={markers} />
           <ClickHandler onAddMarker={handleAddMarker} />
           {markers.map((m, i) => (

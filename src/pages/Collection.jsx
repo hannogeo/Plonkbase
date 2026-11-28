@@ -204,7 +204,7 @@ export default function Collection() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
-        <div className="max-w-3xl mx-auto px-6 h-14 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 group">
+        <div className="max-w-5xl mx-auto px-6 h-14 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 group">
           <div className="flex items-center gap-2 min-w-0">
             <button
               onClick={() => user ? navigate('/dashboard') : navigate('/')}
@@ -276,7 +276,7 @@ export default function Collection() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-6 py-10">
+      <main className="max-w-5xl mx-auto px-6 py-10">
 
         {!user && (
           <div className="mb-8 flex items-center justify-between gap-4 border-y border-[var(--color-border)] py-3">
@@ -348,25 +348,8 @@ export default function Collection() {
           </div>
         ) : (
           <>
-            <div className="flex items-end justify-between gap-4 border-b border-[var(--color-border)] pb-2 mb-4">
+            <div className="flex items-end border-b border-[var(--color-border)] pb-2 mb-4">
               <span className="eyebrow shrink-0">Metas</span>
-              <div className="flex items-center gap-3 min-w-0">
-                {metas.length > 2 && (
-                  <div className="relative min-w-0">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-faint)] pointer-events-none">
-                      <circle cx="11" cy="11" r="8"/>
-                      <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                    </svg>
-                    <input
-                      type="text"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Search metas..."
-                      className="w-36 sm:w-44 pl-8 pr-3 py-1 text-xs bg-transparent border border-[var(--color-border)] rounded-md text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:outline-none focus:border-[var(--color-ink)] sm:focus:w-60 transition-all"
-                    />
-                  </div>
-                )}
-              </div>
             </div>
             <div className="space-y-4">
               {filteredMetas.map((meta, i) => (
@@ -390,6 +373,24 @@ export default function Collection() {
         )}
       </main>
 
+      {metas.length > 2 && (
+        <div className="fixed top-20 right-4 sm:right-6 z-20">
+          <div className="relative">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-faint)] pointer-events-none">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search metas..."
+              className="w-40 sm:w-52 pl-8 pr-3 py-1.5 text-xs bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded-md text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:outline-none focus:border-[var(--color-ink)] shadow-sm transition-all"
+            />
+          </div>
+        </div>
+      )}
+
       {canEdit && (
         <>
           <MetaFormModal
@@ -409,6 +410,7 @@ export default function Collection() {
             initialText={editingMeta?.text}
             initialMapData={editingMeta?.mapData}
             initialExamples={editingMeta?.examples}
+            initialStreetViewIndex={editingMeta?.streetViewIndex}
             formKey={editingMeta?.id}
           />
 

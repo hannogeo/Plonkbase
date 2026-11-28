@@ -1,5 +1,6 @@
 import { Link, Navigate } from 'react-router-dom'
-import { MapContainer, TileLayer, Marker } from 'react-leaflet'
+import { MapContainer, Marker } from 'react-leaflet'
+import MapTileLayer from '../components/collection/MapTileLayer'
 import L from 'leaflet'
 import { useAuth } from '../contexts/AuthContext'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
@@ -91,7 +92,6 @@ function CollectionMockup() {
           text="Estonia uses red chevrons with white arrows."
           center={[58.8, 25.5]}
           zoom={5}
-          example="Estonia"
           pinIndex={0}
         />
         <MockMeta
@@ -99,7 +99,6 @@ function CollectionMockup() {
           text="The Netherlands has long yellow license plates with a blue strip on the left."
           center={[52.15, 5.3]}
           zoom={5}
-          example="The Netherlands"
           pinIndex={1}
         />
       </div>
@@ -159,7 +158,7 @@ function MockCard({ emoji, name, metas, visibility, skill, region, regionCode, b
   )
 }
 
-function MockMeta({ number, text, center, zoom, example, pinIndex = 0 }) {
+function MockMeta({ number, text, center, zoom, pinIndex = 0 }) {
   return (
     <div className="bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded-lg p-4">
       <div className="flex gap-3">
@@ -170,16 +169,9 @@ function MockMeta({ number, text, center, zoom, example, pinIndex = 0 }) {
           <p className="text-xs text-[var(--color-ink)] leading-relaxed">{text}</p>
           <div className="mt-3 h-36 rounded-md border border-[var(--color-border)] overflow-hidden pointer-events-none">
             <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} attributionControl={false} zoomControl={false} dragging={false} doubleClickZoom={false} touchZoom={false} keyboard={false} style={{ height: '100%', width: '100%' }} className="mock-map">
-              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <MapTileLayer />
               <Marker position={center} icon={pinIcons[pinIndex]} />
             </MapContainer>
-          </div>
-          <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--color-ink-faint)]">
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-            </svg>
-            <span className="truncate">{example}</span>
           </div>
         </div>
       </div>
@@ -382,9 +374,6 @@ export default function Home() {
           <span className="flex items-center gap-2 text-xs text-[var(--color-ink-faint)]">
             <Logo size={16} />
             <span className="font-medium text-[var(--color-ink-muted)]">Meta Collections</span>
-          </span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--color-ink-faint)]">
-            Made for GeoGuessr
           </span>
           <a href="https://github.com/hannogeo/meta-collections" target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--color-ink-faint)] hover:text-[var(--color-ink-muted)] transition-colors">
             GitHub
