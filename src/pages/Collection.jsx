@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { useCollections, resolveCollectionPath, loadPublicMetas } from '../hooks/useCollections'
-import { useParams, useNavigate, Navigate, Link } from 'react-router-dom'
+import { useParams, useNavigate, useLocation, Navigate, Link } from 'react-router-dom'
 import MetaCard from '../components/collection/MetaCard'
 import MetaFormModal from '../components/collection/MetaFormModal'
 import EmojiPicker from '../components/dashboard/EmojiPicker'
@@ -37,6 +37,7 @@ export default function Collection() {
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
   const bottomRef = useRef(null)
   const publicLoadAttempted = useRef(false)
 
@@ -195,6 +196,14 @@ export default function Collection() {
     }
   }
 
+  function handleBack() {
+    if (location.key !== 'default') {
+      navigate(-1)
+    } else {
+      navigate(user ? '/dashboard' : '/')
+    }
+  }
+
   const canEdit = user && !!ownerMatch
 
   const filteredMetas = search.trim()
@@ -207,11 +216,11 @@ export default function Collection() {
         <div className="max-w-5xl mx-auto px-6 h-14 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 group">
           <div className="flex items-center gap-2 min-w-0">
             <button
-              onClick={() => user ? navigate('/dashboard') : navigate('/')}
+              onClick={handleBack}
               className="flex items-center gap-1 text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] transition-colors cursor-pointer shrink-0 group/back"
             >
               <ArrowLeft className="transition-transform group-hover/back:-translate-x-0.5" />
-              <span className="hidden sm:inline">{user ? 'All' : 'Home'}</span>
+              <span className="hidden sm:inline">Back</span>
             </button>
             {canEdit && (
               <EmojiPicker

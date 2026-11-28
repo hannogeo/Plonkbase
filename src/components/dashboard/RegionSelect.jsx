@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { WORLD, COUNTRIES, getRegion } from '../../lib/regions'
+import { WORLD, CONTINENTS, COUNTRIES, getRegion } from '../../lib/regions'
 import Flag from '../ui/Flag'
 
 export default function RegionSelect({ value, onChange, clearable = false }) {
@@ -63,8 +63,12 @@ export default function RegionSelect({ value, onChange, clearable = false }) {
     setOpen(false)
   }
 
-  const filtered = query.trim()
-    ? COUNTRIES.filter((c) => c.name.toLowerCase().includes(query.trim().toLowerCase()))
+  const q = query.trim().toLowerCase()
+  const filteredContinents = q
+    ? CONTINENTS.filter((c) => c.name.toLowerCase().includes(q))
+    : CONTINENTS
+  const filteredCountries = q
+    ? COUNTRIES.filter((c) => c.name.toLowerCase().includes(q))
     : COUNTRIES
 
   return (
@@ -126,7 +130,7 @@ export default function RegionSelect({ value, onChange, clearable = false }) {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search countries..."
+                placeholder="Search regions..."
                 autoFocus
                 className="w-full pl-8 pr-2 py-1.5 text-xs bg-transparent border border-[var(--color-border)] rounded-md text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:outline-none focus:border-[var(--color-ink)] transition-colors"
               />
@@ -146,24 +150,44 @@ export default function RegionSelect({ value, onChange, clearable = false }) {
               <span className="truncate">{WORLD.name}</span>
             </button>
             <div className="my-1 border-t border-[var(--color-border)]" />
-            {filtered.length === 0 ? (
-              <p className="px-3 py-2 text-xs text-[var(--color-ink-faint)]">No countries match</p>
+            {filteredContinents.length === 0 && filteredCountries.length === 0 ? (
+              <p className="px-3 py-2 text-xs text-[var(--color-ink-faint)]">No regions match</p>
             ) : (
-              filtered.map((c) => (
-                <button
-                  key={c.code}
-                  type="button"
-                  onClick={() => pick(c.code)}
-                  className={`w-full text-left px-3 py-1.5 text-sm flex items-center gap-2 transition-colors cursor-pointer ${
-                    value === c.code
-                      ? 'bg-[var(--color-border)]/40 text-[var(--color-ink)]'
-                      : 'text-[var(--color-ink)] hover:bg-[var(--color-border)]/30'
-                  }`}
-                >
-                  <Flag code={c.code} />
-                  <span className="truncate">{c.name}</span>
-                </button>
-              ))
+              <>
+                {filteredContinents.map((c) => (
+                  <button
+                    key={c.code}
+                    type="button"
+                    onClick={() => pick(c.code)}
+                    className={`w-full text-left px-3 py-1.5 text-sm flex items-center gap-2 transition-colors cursor-pointer ${
+                      value === c.code
+                        ? 'bg-[var(--color-border)]/40 text-[var(--color-ink)]'
+                        : 'text-[var(--color-ink)] hover:bg-[var(--color-border)]/30'
+                    }`}
+                  >
+                    <Flag code={c.code} />
+                    <span className="truncate">{c.name}</span>
+                  </button>
+                ))}
+                {filteredContinents.length > 0 && filteredCountries.length > 0 && (
+                  <div className="my-1 border-t border-[var(--color-border)]" />
+                )}
+                {filteredCountries.map((c) => (
+                  <button
+                    key={c.code}
+                    type="button"
+                    onClick={() => pick(c.code)}
+                    className={`w-full text-left px-3 py-1.5 text-sm flex items-center gap-2 transition-colors cursor-pointer ${
+                      value === c.code
+                        ? 'bg-[var(--color-border)]/40 text-[var(--color-ink)]'
+                        : 'text-[var(--color-ink)] hover:bg-[var(--color-border)]/30'
+                    }`}
+                  >
+                    <Flag code={c.code} />
+                    <span className="truncate">{c.name}</span>
+                  </button>
+                ))}
+              </>
             )}
           </div>
         </div>,

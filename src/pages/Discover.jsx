@@ -54,7 +54,7 @@ export default function Discover() {
       if (regionFilter === WORLD.code) return c.region === WORLD.code
       if (typeof regionFilter === 'string' && regionFilter.endsWith(CONTINENT_CODE_SUFFIX)) {
         const contCode = regionFilter.replace(CONTINENT_CODE_SUFFIX, '')
-        return getContinent(c.region)?.code === contCode
+        return c.region === contCode || getContinent(c.region)?.code === contCode
       }
       if (typeof regionFilter === 'string') return c.region === regionFilter
       return true

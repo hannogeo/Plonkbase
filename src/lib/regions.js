@@ -138,6 +138,8 @@ export const COUNTRIES = [
 
 export function getRegion(value) {
   if (value === WORLD.code) return WORLD
+  const continent = getContinentRegion(value)
+  if (continent) return continent
   return COUNTRIES.find((c) => c.code === value) || null
 }
 
