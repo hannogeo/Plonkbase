@@ -19,8 +19,8 @@ import { useSavedCollections } from '../hooks/useSavedCollections'
 
 export default function Dashboard() {
   const { user, userProfile, loading: authLoading } = useAuth()
-  const { collections, loading, createCollection, renameCollection, updateEmoji, softDeleteCollection, maxCollections } = useCollections(user?.uid, { unlimited: !!userProfile?.unlimited })
-  const { savedCollections, unsaveCollection } = useSavedCollections(user?.uid)
+  const { collections, loading, createCollection, renameCollection, updateEmoji, togglePin: toggleCollectionPin, softDeleteCollection, maxCollections } = useCollections(user?.uid, { unlimited: !!userProfile?.unlimited })
+  const { savedCollections, unsaveCollection, togglePin: toggleSavedPin } = useSavedCollections(user?.uid)
   const [showCreate, setShowCreate] = useState(false)
   const [editTarget, setEditTarget] = useState(null)
   const [editValue, setEditValue] = useState('')
@@ -81,6 +81,9 @@ export default function Dashboard() {
   }
 
   const totalMetas = collections.reduce((sum, c) => sum + (c.metaCount || 0), 0)
+  const pinnedCollections = collections.filter((c) => c.pinned)
+  const pinnedSaved = savedCollections.filter((s) => s.pinned)
+  const hasPinned = pinnedCollections.length > 0 || pinnedSaved.length > 0
 
   const editDisabled = !editValue.trim() || (
     editValue.trim() === editTarget?.name &&
@@ -136,6 +139,38 @@ export default function Dashboard() {
           )}
         </div>
 
+        {hasPinned && !loading && (
+          <div className="mb-10">
+            <div className="flex items-center border-t border-[var(--color-border)] pt-3 mb-3">
+              <span className="eyebrow">Pinned</span>
+              <span className="ml-auto font-mono text-[10px] tabular-nums text-[var(--color-ink-faint)]">
+                {pinnedCollections.length + pinnedSaved.length}
+              </span>
+            </div>
+            <div className="space-y-3">
+              {pinnedCollections.map((col) => (
+                <CollectionCard
+                  key={`pinned-own-${col.id}`}
+                  collection={col}
+                  username={userProfile?.username}
+                  onEdit={handleEdit}
+                  onDelete={(col) => setDeleteTarget(col)}
+                  onUpdateEmoji={updateEmoji}
+                  onTogglePin={toggleCollectionPin}
+                />
+              ))}
+              {pinnedSaved.map((saved) => (
+                <SavedCollectionCard
+                  key={`pinned-saved-${saved.id}`}
+                  saved={saved}
+                  onUnsave={setUnsaveTarget}
+                  onTogglePin={toggleSavedPin}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
         {loading ? (
           <LoadingSpinner fullPage={false} />
         ) : collections.length === 0 ? (
@@ -158,6 +193,7 @@ export default function Dashboard() {
                 onEdit={handleEdit}
                 onDelete={(col) => setDeleteTarget(col)}
                 onUpdateEmoji={updateEmoji}
+                onTogglePin={toggleCollectionPin}
               />
             ))}
             {collections.length < maxCollections && (
@@ -191,6 +227,7 @@ export default function Dashboard() {
                   key={saved.id}
                   saved={saved}
                   onUnsave={setUnsaveTarget}
+                  onTogglePin={toggleSavedPin}
                 />
               ))}
             </div>

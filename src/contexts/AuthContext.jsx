@@ -1,7 +1,7 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { auth } from '../lib/firebase'
-import { getUserProfile } from '../lib/users'
+import { createProfile, getUserProfile } from '../lib/users'
 import { isAdminUser } from '../lib/admin'
 
 const AuthContext = createContext(null)
@@ -15,6 +15,7 @@ export function AuthProvider({ children }) {
   const [userProfile, setUserProfile] = useState(null)
   const [isAdmin, setIsAdmin] = useState(false)
   const [loading, setLoading] = useState(true)
+  const signingUpRef = useRef(false)
 
   useEffect(() => {
     let active = true
@@ -34,29 +35,39 @@ export function AuthProvider({ children }) {
           getUserProfile(u.uid),
           isAdminUser(u.uid),
         ])
-        if (active) {
+        if (active && !signingUpRef.current) {
           setUserProfile(profile)
           setIsAdmin(admin)
         }
       } catch {
-        if (active) {
+        if (active && !signingUpRef.current) {
           setUserProfile(null)
           setIsAdmin(false)
         }
       } finally {
-        if (active) setLoading(false)
+        if (active && !signingUpRef.current) setLoading(false)
       }
     })
     return () => { active = false; unsubscribe() }
   }, [])
 
-  async function signup(email, password) {
-    const cred = await createUserWithEmailAndPassword(auth, email, password)
-    setUser(cred.user)
-    setUserProfile(null)
-    setIsAdmin(false)
-    setLoading(false)
-    return cred
+  async function signup(email, password, profileData) {
+    signingUpRef.current = true
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password)
+      await createProfile(cred.user.uid, profileData)
+      const [profile, admin] = await Promise.all([
+        getUserProfile(cred.user.uid),
+        isAdminUser(cred.user.uid),
+      ])
+      setUser(cred.user)
+      setUserProfile(profile)
+      setIsAdmin(admin)
+      setLoading(false)
+      return cred
+    } finally {
+      signingUpRef.current = false
+    }
   }
 
   async function login(email, password) {

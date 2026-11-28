@@ -1,6 +1,23 @@
+import { useEffect, useState } from 'react'
 import { avatarLetter } from '../../lib/avatar'
 
-export default function Avatar({ username, color, size = 32, className = '' }) {
+export default function Avatar({ username, color, photoURL, size = 32, className = '' }) {
+  const [imageFailed, setImageFailed] = useState(false)
+
+  useEffect(() => setImageFailed(false), [photoURL])
+
+  if (photoURL && !imageFailed) {
+    return (
+      <img
+        src={photoURL}
+        alt={username ? `${username}'s avatar` : 'Avatar'}
+        onError={() => setImageFailed(true)}
+        className={`block rounded-full object-cover select-none ${className}`}
+        style={{ width: size, height: size }}
+      />
+    )
+  }
+
   const hasName = Boolean(username) && Boolean(color)
   if (!hasName) {
     return (

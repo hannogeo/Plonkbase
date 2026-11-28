@@ -14,6 +14,7 @@ import DiscoverRegionFilter from '../components/discover/DiscoverRegionFilter'
 import { getRegion, getContinent, WORLD } from '../lib/regions'
 import { avatarColorFromUsername } from '../lib/avatar'
 import { ArrowLeft, ArrowRight } from '../components/ui/Arrow'
+import { setCollectionFeatured } from '../lib/admin'
 import { usePageMeta } from '../lib/seo'
 
 const PAGE_SIZE = 10
@@ -26,7 +27,7 @@ const SKILL_LABELS = {
 }
 
 export default function Discover() {
-  const { user, loading: authLoading } = useAuth()
+  const { user, isAdmin, loading: authLoading } = useAuth()
   const { users, collections, loading, error } = useDiscover()
   const { isSaved, saveCollection, unsaveCollection } = useSavedCollections(user?.uid)
 
@@ -34,6 +35,8 @@ export default function Discover() {
   const [mode, setMode] = useState('collections')
   const [regionFilter, setRegionFilter] = useState(null)
   const [page, setPage] = useState(1)
+  const [featureOverrides, setFeatureOverrides] = useState({})
+  const [featureError, setFeatureError] = useState('')
 
   usePageMeta({
     title: 'Discover | Meta Collections',
@@ -49,7 +52,12 @@ export default function Discover() {
 
   const q = searchQuery.trim().toLowerCase()
 
-  const filteredCollections = collections
+  const allCollections = collections.map((c) => ({
+    ...c,
+    featured: featureOverrides[`${c.ownerUid}_${c.id}`] ?? c.featured,
+  }))
+
+  const filteredCollections = allCollections
     .filter((c) => {
       if (regionFilter === WORLD.code) return c.region === WORLD.code
       if (typeof regionFilter === 'string' && regionFilter.endsWith(CONTINENT_CODE_SUFFIX)) {
@@ -60,7 +68,11 @@ export default function Discover() {
       return true
     })
     .filter((c) => (q ? c.name.toLowerCase().includes(q) : true))
-    .sort((a, b) => (b.saveCount || 0) - (a.saveCount || 0) || a.name.localeCompare(b.name))
+    .sort((a, b) =>
+      (b.featured ? 1 : 0) - (a.featured ? 1 : 0)
+      || (b.saveCount || 0) - (a.saveCount || 0)
+      || a.name.localeCompare(b.name)
+    )
 
   const filteredUsers = users
     .filter((u) => (q ? u.username?.toLowerCase().includes(q) : true))
@@ -76,6 +88,20 @@ export default function Discover() {
   const shown = paginate
     ? results.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
     : results.slice(0, PAGE_SIZE)
+  const featuredCollections = isCollectionsMode && !q && !isFiltered
+    ? filteredCollections.filter((c) => c.featured)
+    : []
+
+  async function handleToggleFeatured(c) {
+    const next = !c.featured
+    setFeatureError('')
+    try {
+      await setCollectionFeatured(c.ownerUid, c.id, next)
+      setFeatureOverrides((current) => ({ ...current, [`${c.ownerUid}_${c.id}`]: next }))
+    } catch {
+      setFeatureError('Could not update this collection. Please try again.')
+    }
+  }
 
   return (
     <div className="min-h-screen">
@@ -178,6 +204,43 @@ export default function Discover() {
           </p>
         ) : (
           <>
+            {featuredCollections.length > 0 && (
+              <div className="mb-10">
+                <div className="flex items-center border-t border-[var(--color-border)] pt-3 mb-3">
+                  <span className="eyebrow">Curated</span>
+                  <span className="ml-auto font-mono text-[10px] tabular-nums text-[var(--color-ink-faint)]">
+                    {featuredCollections.length}
+                  </span>
+                </div>
+                <div className="space-y-3">
+                  {featuredCollections.map((c) => (
+                    <DiscoverCollectionCard
+                      key={`featured-${c.ownerUid}_${c.id}`}
+                      collection={c}
+                      isSaved={isSaved(c.ownerUid, c.id)}
+                      canSave={!!user && c.ownerUid !== user.uid}
+                      isAdmin={isAdmin}
+                      onToggleFeatured={() => handleToggleFeatured(c)}
+                      onToggleSave={async () => {
+                        if (isSaved(c.ownerUid, c.id)) {
+                          await unsaveCollection(c.ownerUid, c.id)
+                        } else {
+                          await saveCollection({
+                            ownerUid: c.ownerUid,
+                            ownerUsername: c.ownerUsername,
+                            collectionId: c.id,
+                            collection: c,
+                          })
+                        }
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            {featureError && (
+              <p className="text-sm text-[var(--color-danger)] mb-4">{featureError}</p>
+            )}
             <div className="flex items-center border-t border-[var(--color-border)] pt-3 mb-3">
               <span className="eyebrow">
                 {isCollectionsMode
@@ -195,6 +258,8 @@ export default function Discover() {
                       collection={c}
                       isSaved={isSaved(c.ownerUid, c.id)}
                       canSave={!!user && c.ownerUid !== user.uid}
+                      isAdmin={isAdmin}
+                      onToggleFeatured={() => handleToggleFeatured(c)}
                       onToggleSave={async () => {
                         if (isSaved(c.ownerUid, c.id)) {
                           await unsaveCollection(c.ownerUid, c.id)
@@ -248,7 +313,7 @@ export default function Discover() {
   )
 }
 
-function DiscoverCollectionCard({ collection, isSaved, canSave, onToggleSave }) {
+function DiscoverCollectionCard({ collection, isSaved, canSave, isAdmin, onToggleFeatured, onToggleSave }) {
   const region = collection.region ? getRegion(collection.region) : null
   const skill = collection.skillLevel ? SKILL_LABELS[collection.skillLevel] : null
 
@@ -306,39 +371,63 @@ function DiscoverCollectionCard({ collection, isSaved, canSave, onToggleSave }) 
           </div>
         )}
       </div>
-      {canSave && (
-        <div className="relative shrink-0 z-10">
+      <div className="relative shrink-0 z-10 flex items-center gap-2">
+        {isAdmin && (
           <button
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
-              onToggleSave()
+              onToggleFeatured()
             }}
-            className={`text-xs font-medium rounded-md px-3 py-1.5 transition-colors cursor-pointer border ${
-              isSaved
-                ? 'border-[var(--color-border)] text-[var(--color-ink)] bg-[var(--color-border)]/20'
-                : 'border-[var(--color-border)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:border-[var(--color-border-hover)]'
+            className={`group/star w-6 h-6 flex items-center justify-center rounded transition-all cursor-pointer opacity-0 group-hover:opacity-100 ${
+              collection.featured
+                ? 'text-[var(--color-success)]'
+                : 'text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]'
             }`}
-            title={isSaved ? 'Remove from saved' : 'Save collection'}
+            title={collection.featured ? 'Remove from Curated' : 'Add to Curated'}
+            aria-label={collection.featured ? 'Remove from Curated' : 'Add to Curated'}
           >
-            {isSaved ? (
-              <span className="flex items-center gap-1.5">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
-                </svg>
-                Saved
-              </span>
-            ) : (
-              <span className="flex items-center gap-1.5">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
-                </svg>
-                Save
-              </span>
-            )}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`transition-all ${
+                collection.featured ? 'fill-current' : 'group-hover/star:fill-current'
+              }`}>
+              <path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3-6.2 3.3L7 14.2l-5-4.9 6.9-1L12 2z"/>
+            </svg>
           </button>
-        </div>
-      )}
+        )}
+        {canSave && (
+          <div>
+            <button
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                onToggleSave()
+              }}
+              className={`text-xs font-medium rounded-md px-3 py-1.5 transition-colors cursor-pointer border ${
+                isSaved
+                  ? 'border-[var(--color-border)] text-[var(--color-ink)] bg-[var(--color-border)]/20'
+                  : 'border-[var(--color-border)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:border-[var(--color-border-hover)]'
+              }`}
+              title={isSaved ? 'Remove from saved' : 'Save collection'}
+            >
+              {isSaved ? (
+                <span className="flex items-center gap-1.5">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+                  </svg>
+                  Saved
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+                  </svg>
+                  Save
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -351,7 +440,8 @@ function DiscoverUserCard({ user, publicCollectionCount }) {
     >
       <Avatar
         username={user.username}
-        color={user.avatarColor || avatarColorFromUsername(user.username)}
+        color={avatarColorFromUsername(user.username)}
+        photoURL={user.photoURL}
         size={36}
       />
       <div className="flex-1 min-w-0">

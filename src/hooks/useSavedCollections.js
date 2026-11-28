@@ -84,6 +84,14 @@ export function useSavedCollections(userId) {
     } catch {}
   }
 
+  async function togglePin(savedId) {
+    const saved = savedCollections.find((s) => s.id === savedId)
+    if (!saved) return
+    await updateDoc(doc(db, 'users', userId, 'savedCollections', savedId), {
+      pinned: !saved.pinned,
+    })
+  }
+
   async function unsaveCollection(ownerUid, collectionId) {
     await deleteDoc(doc(db, 'users', userId, 'savedCollections', savedDocId(ownerUid, collectionId)))
     try {
@@ -100,6 +108,7 @@ export function useSavedCollections(userId) {
     isSaved,
     saveCollection,
     unsaveCollection,
+    togglePin,
   }
 }
 
@@ -167,17 +176,15 @@ export function useFollows(profileUid, viewerUid) {
 
   const isFollowing = !!profileUid && myFollowing.some((f) => f.id === profileUid)
 
-  const follow = useCallback(async ({ myUsername, myAvatarColor, targetUsername, targetAvatarColor }) => {
+  const follow = useCallback(async ({ myUsername, targetUsername }) => {
     if (!profileUid || !viewerUid) return
     const batch = writeBatch(db)
     batch.set(doc(db, 'users', viewerUid, 'following', profileUid), {
       username: targetUsername || null,
-      avatarColor: targetAvatarColor || null,
       followedAt: serverTimestamp(),
     })
     batch.set(doc(db, 'users', profileUid, 'followers', viewerUid), {
       username: myUsername || null,
-      avatarColor: myAvatarColor || null,
       followedAt: serverTimestamp(),
     })
     await batch.commit()

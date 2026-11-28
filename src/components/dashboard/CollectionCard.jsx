@@ -10,7 +10,7 @@ const SKILL_LABELS = {
   advanced: 'Advanced',
 }
 
-export default function CollectionCard({ collection, username, onEdit, onDelete, onUpdateEmoji }) {
+export default function CollectionCard({ collection, username, onEdit, onDelete, onUpdateEmoji, onTogglePin }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
 
@@ -101,7 +101,28 @@ export default function CollectionCard({ collection, username, onEdit, onDelete,
           </div>
         )}
       </div>
-      <div className="relative shrink-0 z-10" ref={menuRef}>
+      <div className="relative shrink-0 z-10 flex items-center gap-1" ref={menuRef}>
+        <button
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            onTogglePin(collection.id)
+          }}
+          className={`group/pin w-6 h-6 flex items-center justify-center rounded transition-all cursor-pointer opacity-0 group-hover:opacity-100 ${
+            collection.pinned
+              ? 'text-[var(--color-accent)]'
+              : 'text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]'
+          }`}
+          title={collection.pinned ? 'Unpin from dashboard' : 'Pin to dashboard'}
+          aria-label={collection.pinned ? 'Unpin from dashboard' : 'Pin to dashboard'}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`transition-all ${
+              collection.pinned ? 'fill-current' : 'group-hover/pin:fill-current'
+            }`}>
+            <path d="M12 17v5"/>
+            <path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"/>
+          </svg>
+        </button>
         <button
           onClick={(e) => {
             e.preventDefault()

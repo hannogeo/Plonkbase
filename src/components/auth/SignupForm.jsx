@@ -3,8 +3,6 @@ import { useAuth } from '../../contexts/AuthContext'
 import { Link, useNavigate } from 'react-router-dom'
 import Button from '../ui/Button'
 import PasswordInput from './PasswordInput'
-import { createProfile } from '../../lib/users'
-import { randomAvatarColor } from '../../lib/avatar'
 
 export default function SignupForm() {
   const [email, setEmail] = useState('')
@@ -13,7 +11,7 @@ export default function SignupForm() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const { signup, setUserProfile } = useAuth()
+  const { signup } = useAuth()
   const navigate = useNavigate()
 
   async function handleSubmit(e) {
@@ -39,19 +37,8 @@ export default function SignupForm() {
 
     setLoading(true)
     try {
-      const cred = await signup(email, password)
-      const avatarColor = randomAvatarColor()
-      await createProfile(cred.user.uid, {
-        username: trimmedUsername,
-        avatarColor,
-      })
-      setUserProfile({
-        username: trimmedUsername,
-        usernameLower: trimmedUsername.toLowerCase(),
-        avatarColor,
-        profileVisibility: 'public',
-      })
-      navigate('/dashboard')
+      await signup(email, password, { username: trimmedUsername })
+      navigate('/onboarding')
     } catch (err) {
       if (err.message === 'Username is already taken') {
         setError('Username is already taken')

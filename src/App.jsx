@@ -11,6 +11,7 @@ import Collection from './pages/Collection'
 import Profile from './pages/Profile'
 import Trash from './pages/Trash'
 import Settings from './pages/Settings'
+import Onboarding from './pages/Onboarding'
 import AdminUsers from './pages/AdminUsers'
 import NotFound from './pages/NotFound'
 
@@ -38,6 +39,7 @@ function App() {
             <Route path="/discover" element={<RouteGate mode="public"><Discover /></RouteGate>} />
             <Route path="/trash" element={<RouteGate mode="user"><Trash /></RouteGate>} />
             <Route path="/settings" element={<RouteGate mode="user"><Settings /></RouteGate>} />
+            <Route path="/onboarding" element={<RouteGate mode="user"><Onboarding /></RouteGate>} />
             <Route path="/admin" element={<RouteGate mode="admin"><AdminUsers /></RouteGate>} />
             <Route path="/:username/:collectionName" element={<RouteGate mode="public"><Collection /></RouteGate>} />
             <Route path="/:username" element={<RouteGate mode="public"><Profile /></RouteGate>} />

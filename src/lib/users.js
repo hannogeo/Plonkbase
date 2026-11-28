@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore'
+import { doc, getDoc, setDoc, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 
 export async function getUserProfile(uid) {
@@ -21,7 +21,7 @@ export async function getUserByUsername(username) {
 }
 
 // Create the whole profile in one batch so signup can't leave a half-made account.
-export async function createProfile(uid, { username, avatarColor, country = null }) {
+export async function createProfile(uid, { username, country = null }) {
   const usernameLower = username.toLowerCase()
 
   const existing = await getUserUid(usernameLower)
@@ -33,7 +33,6 @@ export async function createProfile(uid, { username, avatarColor, country = null
   batch.set(doc(db, 'users', uid), {
     username,
     usernameLower,
-    avatarColor,
     profileVisibility: 'public',
     country: country || null,
   })
@@ -61,14 +60,23 @@ export async function setUsername(uid, username, oldUsernameLower) {
     throw new Error('Username is already taken')
   }
 
+  const batch = writeBatch(db)
   if (oldUsernameLower && oldUsernameLower !== usernameLower) {
-    await deleteDoc(doc(db, 'usernames', oldUsernameLower)).catch(() => {})
+    batch.delete(doc(db, 'usernames', oldUsernameLower))
   }
-
-  await setDoc(doc(db, 'users', uid), { username, usernameLower }, { merge: true })
-  await setDoc(doc(db, 'usernames', usernameLower), { uid })
+  batch.set(doc(db, 'users', uid), { username, usernameLower }, { merge: true })
+  batch.set(doc(db, 'usernames', usernameLower), { uid })
+  await batch.commit()
 }
 
-export async function setAvatarColor(uid, color) {
-  await setDoc(doc(db, 'users', uid), { avatarColor: color }, { merge: true })
+export async function setPhotoURL(uid, url) {
+  await setDoc(doc(db, 'users', uid), { photoURL: url || null }, { merge: true })
+}
+
+export async function setLinks(uid, links) {
+  await setDoc(doc(db, 'users', uid), { links: links || {} }, { merge: true })
+}
+
+export async function setOnboarded(uid) {
+  await setDoc(doc(db, 'users', uid), { onboarded: true }, { merge: true })
 }

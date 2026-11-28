@@ -5,14 +5,16 @@ import { useTheme } from '../contexts/ThemeContext'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
 import Button from '../components/ui/Button'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
-import Avatar from '../components/ui/Avatar'
 import AvatarMenu from '../components/ui/AvatarMenu'
-import ColorPicker from '../components/ui/ColorPicker'
 import Logo from '../components/ui/Logo'
-import { setUsername, setAvatarColor, setProfileVisibility, setCountry, setBio } from '../lib/users'
+import AppNav from '../components/ui/AppNav'
+import AvatarUploader from '../components/profile/AvatarUploader'
+import BioField from '../components/profile/BioField'
+import CountryField from '../components/profile/CountryField'
+import SocialLinksEditor from '../components/profile/SocialLinksEditor'
+import { setUsername, setProfileVisibility, setCountry, setBio, setLinks } from '../lib/users'
 import { avatarColorFromUsername } from '../lib/avatar'
-import { COUNTRIES } from '../lib/regions'
-import Flag from '../components/ui/Flag'
+import { cleanLinks } from '../lib/links'
 import { usePageMeta } from '../lib/seo'
 
 const themes = [
@@ -33,10 +35,11 @@ export default function Settings() {
 
   const [activeSection, setActiveSection] = useState('profile')
   const [usernameValue, setUsernameValue] = useState('')
-  const [avatarColor, setAvatarColorValue] = useState('')
   const [visibilityValue, setVisibilityValue] = useState('public')
   const [countryValue, setCountryValue] = useState('')
   const [bioValue, setBioValue] = useState('')
+  const [photoURLValue, setPhotoURLValue] = useState(null)
+  const [linksValue, setLinksValue] = useState({})
   const [profileError, setProfileError] = useState('')
   const [profileSuccess, setProfileSuccess] = useState('')
   const [savingProfile, setSavingProfile] = useState(false)
@@ -58,20 +61,27 @@ export default function Settings() {
       setVisibilityValue(userProfile?.profileVisibility || 'public')
       setCountryValue(userProfile?.country || '')
       setBioValue(userProfile?.bio || '')
+      setPhotoURLValue(userProfile?.photoURL || null)
+      setLinksValue(cleanLinks(userProfile?.links))
     }
   }, [userProfile])
 
   const originalUsername = userProfile?.username || ''
-  const originalColor = userProfile?.avatarColor || avatarColorFromUsername(userProfile?.username || '')
-  const profileChanged = usernameValue.trim() !== originalUsername || avatarColor !== originalColor || visibilityValue !== (userProfile?.profileVisibility || 'public') || countryValue !== (userProfile?.country || '') || bioValue.trim() !== (userProfile?.bio || '')
-
-  useEffect(() => {
-    setAvatarColorValue(originalColor)
-  }, [originalColor])
+  const derivedColor = avatarColorFromUsername(usernameValue.trim() || userProfile?.username || '')
+  const profileChanged = usernameValue.trim() !== originalUsername
+    || visibilityValue !== (userProfile?.profileVisibility || 'public')
+    || countryValue !== (userProfile?.country || '')
+    || bioValue.trim() !== (userProfile?.bio || '')
+    || JSON.stringify(cleanLinks(linksValue)) !== JSON.stringify(cleanLinks(userProfile?.links))
 
   if (authLoading) return <LoadingSpinner />
   if (!user) return <Navigate to="/login" />
   if (hasProfile === null) return <LoadingSpinner />
+
+  function handlePhotoChange(url) {
+    setPhotoURLValue(url)
+    setUserProfile((current) => current ? { ...current, photoURL: url } : current)
+  }
 
   async function handleSaveProfile(e) {
     e.preventDefault()
@@ -91,23 +101,17 @@ export default function Settings() {
       setProfileError('Username can only contain letters, numbers, - and _')
       return
     }
-    if (!/^#[0-9a-fA-F]{6}$/.test(avatarColor)) {
-      setProfileError('Invalid color')
-      return
-    }
     const trimmedBio = bioValue.trim()
     if (trimmedBio.length > 200) {
       setProfileError('Bio must be 200 characters or fewer')
       return
     }
 
+    const cleanedLinks = cleanLinks(linksValue)
     setSavingProfile(true)
     try {
       if (trimmed !== userProfile?.username) {
         await setUsername(user.uid, trimmed, userProfile?.usernameLower)
-      }
-      if (avatarColor !== userProfile?.avatarColor) {
-        await setAvatarColor(user.uid, avatarColor)
       }
       if (visibilityValue !== (userProfile?.profileVisibility || 'public')) {
         await setProfileVisibility(user.uid, visibilityValue)
@@ -118,7 +122,19 @@ export default function Settings() {
       if (trimmedBio !== (userProfile?.bio || '')) {
         await setBio(user.uid, trimmedBio || null)
       }
-      setUserProfile({ ...userProfile, username: trimmed, usernameLower: trimmed.toLowerCase(), avatarColor, profileVisibility: visibilityValue, country: countryValue || null, bio: trimmedBio || null })
+      if (JSON.stringify(cleanedLinks) !== JSON.stringify(cleanLinks(userProfile?.links))) {
+        await setLinks(user.uid, cleanedLinks)
+      }
+      setUserProfile({
+        ...userProfile,
+        username: trimmed,
+        usernameLower: trimmed.toLowerCase(),
+        profileVisibility: visibilityValue,
+        country: countryValue || null,
+        bio: trimmedBio || null,
+        photoURL: photoURLValue,
+        links: cleanedLinks,
+      })
       setProfileSuccess('Saved')
       setTimeout(() => setProfileSuccess(''), 2000)
     } catch (err) {
@@ -135,7 +151,10 @@ export default function Settings() {
             <Logo />
             Meta Collections
           </Link>
-          <AvatarMenu />
+          <div className="flex items-center gap-4">
+            <AppNav current="settings" />
+            <AvatarMenu />
+          </div>
         </div>
       </header>
 
@@ -200,63 +219,33 @@ export default function Settings() {
                   </div>
                 </section>
 
-                <section className="mb-10">
-                  <div className="flex items-end justify-between gap-4 mb-3">
-                    <h3 className="font-serif text-base font-semibold text-[var(--color-ink)]">Bio</h3>
-                    <span className="font-mono text-[10px] text-[var(--color-ink-faint)] tabular-nums">{bioValue.length}/200</span>
-                  </div>
-                  <textarea
-                    value={bioValue}
-                    onChange={(e) => setBioValue(e.target.value)}
-                    maxLength={200}
-                    rows={3}
-                    placeholder="A little about you (optional)"
-                    className="w-full px-3 py-2 text-sm bg-transparent border border-[var(--color-border)] rounded-md text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:outline-none focus:border-[var(--color-ink)] transition-colors resize-y"
-                  />
-                  <p className="text-xs text-[var(--color-ink-faint)] mt-2">
-                    Optional. Shown on your profile.
-                  </p>
-                </section>
+                <BioField value={bioValue} onChange={setBioValue} />
 
                 <section className="mb-10">
                   <h3 className="font-serif text-base font-semibold text-[var(--color-ink)] mb-4">Profile picture</h3>
-                  <div className="flex items-center gap-6">
-                    <Avatar username={usernameValue || userProfile?.username} color={avatarColor} size={64} />
-                    <div className="flex-1 min-w-0">
-                      <ColorPicker value={avatarColor} onChange={setAvatarColorValue} />
-                    </div>
-                  </div>
+                  <AvatarUploader
+                    uid={user.uid}
+                    username={usernameValue || userProfile?.username}
+                    color={derivedColor}
+                    photoURL={photoURLValue}
+                    onChange={handlePhotoChange}
+                  />
                 </section>
 
-                <section className="mb-10">
-                  <h3 className="font-serif text-base font-semibold text-[var(--color-ink)] mb-3">Country</h3>
-                  <div className="flex items-center gap-3 max-w-xs">
-                    <select
-                      value={countryValue}
-                      onChange={(e) => setCountryValue(e.target.value)}
-                      className="flex-1 px-3 py-2 text-sm bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded-md text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-ink)] transition-colors cursor-pointer"
-                    >
-                      <option value="">No country</option>
-                      {COUNTRIES.map((country) => (
-                        <option key={country.code} value={country.code}>{country.name}</option>
-                      ))}
-                    </select>
-                    {countryValue && <Flag code={countryValue} size="text-xl" />}
-                  </div>
-                  <p className="text-xs text-[var(--color-ink-faint)] mt-2">
-                    Optional. Shown as a flag on your profile.
-                  </p>
-                </section>
+                <CountryField value={countryValue} onChange={setCountryValue} />
+
+                <SocialLinksEditor links={linksValue} onChange={setLinksValue} />
 
                 <section className="mb-10">
                   <h3 className="font-serif text-base font-semibold text-[var(--color-ink)] mb-3">Profile visibility</h3>
                   <div className="inline-flex rounded-md border border-[var(--color-border)] overflow-hidden">
                     {[
-                      { value: 'public', label: 'Public', description: 'Anyone can view your profile' },
-                      { value: 'private', label: 'Private', description: 'Only you can view your profile' },
+                      { value: 'public', label: 'Public' },
+                      { value: 'private', label: 'Private' },
                     ].map((v) => (
                       <button
                         key={v.value}
+                        type="button"
                         onClick={() => setVisibilityValue(v.value)}
                         className={`px-4 py-2 text-sm transition-colors cursor-pointer ${
                           visibilityValue === v.value

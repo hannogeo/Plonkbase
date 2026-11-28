@@ -123,6 +123,14 @@ export function useCollections(userId, { unlimited = false } = {}) {
     })
   }
 
+  async function togglePin(collectionId) {
+    const col = collections.find((c) => c.id === collectionId)
+    if (!col) return
+    await updateDoc(doc(db, 'users', userId, 'collections', collectionId), {
+      pinned: !col.pinned,
+    })
+  }
+
   async function softDeleteCollection(collectionId) {
     await updateDoc(doc(db, 'users', userId, 'collections', collectionId), {
       deletedAt: serverTimestamp(),
@@ -212,6 +220,7 @@ export function useCollections(userId, { unlimited = false } = {}) {
     createCollection,
     renameCollection,
     updateEmoji,
+    togglePin,
     softDeleteCollection,
     restoreCollection,
     permanentDeleteCollection,

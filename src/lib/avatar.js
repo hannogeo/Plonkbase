@@ -32,10 +32,6 @@ export const AVATAR_COLORS = [
   '#bf360c',
 ]
 
-export function randomAvatarColor() {
-  return AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)]
-}
-
 export function avatarColorFromUsername(username = '') {
   let hash = 0
   for (let i = 0; i < username.length; i++) {

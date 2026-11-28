@@ -17,6 +17,8 @@ import Modal from '../components/ui/Modal'
 import Flag from '../components/ui/Flag'
 import Logo from '../components/ui/Logo'
 import { getRegion } from '../lib/regions'
+import { SOCIAL_PLATFORMS, buildSocialUrl } from '../lib/links'
+import SocialIcon from '../components/ui/SocialIcon'
 import { usePageMeta } from '../lib/seo'
 
 const SKILL_LABELS = {
@@ -124,9 +126,7 @@ export default function Profile() {
     try {
       await follow({
         myUsername: userProfile?.username,
-        myAvatarColor: userProfile?.avatarColor,
         targetUsername: profile.username,
-        targetAvatarColor: profile.avatarColor,
       })
     } catch {
       setFollowError(true)
@@ -182,7 +182,8 @@ export default function Profile() {
         <div className="flex items-start gap-5">
           <Avatar
             username={profile.username}
-            color={profile.avatarColor || avatarColorFromUsername(profile.username)}
+            color={avatarColorFromUsername(profile.username)}
+            photoURL={profile.photoURL}
             size={72}
           />
           <div className="flex-1 min-w-0">
@@ -236,6 +237,23 @@ export default function Profile() {
               <p className="mt-3 max-w-xl text-sm text-[var(--color-ink-muted)] leading-relaxed whitespace-pre-wrap">
                 <BioText text={profile.bio} />
               </p>
+            )}
+            {SOCIAL_PLATFORMS.some((p) => profile.links?.[p.key]) && (
+              <div className="mt-3 flex items-center gap-2 flex-wrap">
+                {SOCIAL_PLATFORMS.filter((p) => profile.links?.[p.key]).map((platform) => (
+                  <a
+                    key={platform.key}
+                    href={buildSocialUrl(platform.key, profile.links[platform.key])}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`${platform.label}: ${profile.links[platform.key]}`}
+                    aria-label={platform.label}
+                    className="w-8 h-8 flex items-center justify-center rounded-md border border-[var(--color-border)] hover:border-[var(--color-border-hover)] transition-colors"
+                  >
+                    <SocialIcon platform={platform.key} size={16} />
+                  </a>
+                ))}
+              </div>
             )}
           </div>
         </div>
@@ -311,7 +329,8 @@ export default function Profile() {
             {listData.map((u) => {
               const current = profiles[u.id]
               const name = current?.username || u.username
-              const color = current?.avatarColor || u.avatarColor || avatarColorFromUsername(name)
+              const color = avatarColorFromUsername(name)
+              const photoURL = current?.photoURL || null
               return (
                 <Link
                   key={u.id}
@@ -322,6 +341,7 @@ export default function Profile() {
                   <Avatar
                     username={name}
                     color={color}
+                    photoURL={photoURL}
                     size={28}
                   />
                   <span className="text-sm text-[var(--color-ink)]">{name}</span>

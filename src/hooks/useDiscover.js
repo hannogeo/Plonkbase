@@ -47,7 +47,6 @@ export function useDiscover() {
               ...data,
               ownerUid: owner.uid,
               ownerUsername: owner.username,
-              ownerAvatarColor: owner.avatarColor || null,
             })
           }
         })

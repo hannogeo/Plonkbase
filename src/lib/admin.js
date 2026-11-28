@@ -1,5 +1,6 @@
 import { collection, doc, getDoc, getDocs, updateDoc } from 'firebase/firestore'
 import { db } from './firebase'
+import { setPhotoURL, setUsername } from './users'
 
 // Admins live in their own top-level collection. The presence of admins/{uid}
 // is the single source of truth for the role, both in the UI and in rules.
@@ -42,4 +43,18 @@ export async function getUserStats(uid) {
 
 export async function setUserUnlimited(uid, unlimited) {
   await updateDoc(doc(db, 'users', uid), { unlimited: !!unlimited })
+}
+
+export async function setUserUsername(uid, username, oldUsernameLower) {
+  await setUsername(uid, username, oldUsernameLower)
+}
+
+export async function resetUserAvatar(uid) {
+  await setPhotoURL(uid, null)
+}
+
+export async function setCollectionFeatured(ownerUid, collectionId, featured) {
+  await updateDoc(doc(db, 'users', ownerUid, 'collections', collectionId), {
+    featured: !!featured,
+  })
 }

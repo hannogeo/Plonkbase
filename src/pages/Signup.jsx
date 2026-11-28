@@ -6,7 +6,7 @@ import Logo from '../components/ui/Logo'
 import { usePageMeta } from '../lib/seo'
 
 export default function Signup() {
-  const { user, loading } = useAuth()
+  const { user, userProfile, loading } = useAuth()
 
   usePageMeta({
     title: 'Sign up | Meta Collections',
@@ -14,7 +14,7 @@ export default function Signup() {
   })
 
   if (loading) return <LoadingSpinner />
-  if (user) return <Navigate to="/dashboard" replace />
+  if (user) return <Navigate to={userProfile?.onboarded ? '/dashboard' : '/onboarding'} replace />
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
