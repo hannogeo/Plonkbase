@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { avatarColorFromUsername } from '../../lib/avatar'
 import Avatar from './Avatar'
+import ConfirmDialog from './ConfirmDialog'
 
 export default function AvatarMenu({ size = 30 }) {
   const { userProfile, isAdmin, logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [closing, setClosing] = useState(false)
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const ref = useRef(null)
   const closeTimer = useRef(null)
 
@@ -46,6 +48,11 @@ export default function AvatarMenu({ size = 30 }) {
   useEffect(() => () => {
     if (closeTimer.current) clearTimeout(closeTimer.current)
   }, [])
+
+  async function handleLogout() {
+    await logout()
+    navigate('/login')
+  }
 
   return (
     <div
@@ -97,10 +104,9 @@ export default function AvatarMenu({ size = 30 }) {
             )}
             {isAdmin && (
               <button
-                onClick={async () => {
+                onClick={() => {
                   closeMenu()
-                  await logout()
-                  navigate('/login')
+                  setShowLogoutConfirm(true)
                 }}
                 className="w-full text-left px-3 py-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-border)]/30 transition-colors cursor-pointer"
               >
@@ -110,6 +116,16 @@ export default function AvatarMenu({ size = 30 }) {
           </div>
         </>
       )}
+
+      <ConfirmDialog
+        open={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        onConfirm={handleLogout}
+        title="Log out?"
+        message="You will be signed out of the admin account."
+        confirmLabel="Log out"
+        variant="primary"
+      />
     </div>
   )
 }
