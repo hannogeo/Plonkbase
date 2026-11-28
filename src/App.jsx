@@ -19,12 +19,9 @@ function RouteGate({ children, mode }) {
   if (loading) return <LoadingSpinner />
   if (mode === 'user') {
     if (!user) return <Navigate to="/login" replace />
-    if (isAdmin) return <Navigate to="/admin" replace />
   } else if (mode === 'admin') {
     if (!user) return <Navigate to="/login" replace />
     if (!isAdmin) return <Navigate to="/dashboard" replace />
-  } else if (mode === 'public' && isAdmin) {
-    return <Navigate to="/admin" replace />
   }
   return children
 }

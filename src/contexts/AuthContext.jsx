@@ -61,13 +61,15 @@ export function AuthProvider({ children }) {
 
   async function login(email, password) {
     const cred = await signInWithEmailAndPassword(auth, email, password)
-    const admin = await isAdminUser(cred.user.uid)
-    const profile = admin ? null : await getUserProfile(cred.user.uid)
+    const [profile, admin] = await Promise.all([
+      getUserProfile(cred.user.uid),
+      isAdminUser(cred.user.uid),
+    ])
     setUser(cred.user)
     setUserProfile(profile)
     setIsAdmin(admin)
     setLoading(false)
-    return { isAdmin: admin }
+    return cred
   }
 
   function logout() {

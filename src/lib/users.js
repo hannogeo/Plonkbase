@@ -41,6 +41,10 @@ export async function createProfile(uid, { username, avatarColor, country = null
   await batch.commit()
 }
 
+export async function setBio(uid, bio) {
+  await setDoc(doc(db, 'users', uid), { bio: bio || null }, { merge: true })
+}
+
 export async function setCountry(uid, country) {
   await setDoc(doc(db, 'users', uid), { country: country || null }, { merge: true })
 }

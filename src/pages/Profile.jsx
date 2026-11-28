@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useParams, Link, Navigate } from 'react-router-dom'
 import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import { useAuth } from '../contexts/AuthContext'
 import { getUserByUsername } from '../lib/users'
+import { isAdminUser } from '../lib/admin'
 import { avatarColorFromUsername } from '../lib/avatar'
 import { useFollows, useSavedCollections } from '../hooks/useSavedCollections'
 import Avatar from '../components/ui/Avatar'
+import AppNav from '../components/ui/AppNav'
 import AvatarMenu from '../components/ui/AvatarMenu'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
@@ -35,6 +37,7 @@ export default function Profile() {
   const [followError, setFollowError] = useState(false)
   const [showUnfollowConfirm, setShowUnfollowConfirm] = useState(false)
   const [saveErrorId, setSaveErrorId] = useState(null)
+  const [isProfileAdmin, setIsProfileAdmin] = useState(false)
 
   const { isSaved, saveCollection, unsaveCollection } = useSavedCollections(user?.uid)
 
@@ -72,6 +75,16 @@ export default function Profile() {
     })()
     return () => { active = false }
   }, [username, user])
+
+  useEffect(() => {
+    let active = true
+    setIsProfileAdmin(false)
+    if (!profile?.uid) return
+    isAdminUser(profile.uid)
+      .then((admin) => { if (active) setIsProfileAdmin(admin) })
+      .catch(() => { if (active) setIsProfileAdmin(false) })
+    return () => { active = false }
+  }, [profile?.uid])
 
   useEffect(() => {
     if (!profile?.uid) return
@@ -144,9 +157,12 @@ export default function Profile() {
             <Logo />
             Meta Collections
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             {user ? (
-              <AvatarMenu />
+              <>
+                <AppNav />
+                <AvatarMenu />
+              </>
             ) : (
               <>
                 <Link to="/login" className="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] transition-colors">
@@ -175,6 +191,11 @@ export default function Profile() {
                 {profile.username}
               </h1>
               {profile.country && <Flag code={profile.country} size="text-xl" />}
+              {isProfileAdmin && (
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-[var(--color-success)]/40 bg-[var(--color-success)]/10 text-[10px] font-medium uppercase tracking-wider text-[var(--color-success)]">
+                  Admin
+                </span>
+              )}
               {profile.unlimited && (
                 <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-[var(--color-accent)]/40 bg-[var(--color-accent-soft)] text-[10px] font-medium uppercase tracking-wider text-[var(--color-accent)]">
                   Unlimited
@@ -211,6 +232,11 @@ export default function Profile() {
                 </span>
               )}
             </div>
+            {profile.bio && (
+              <p className="mt-3 max-w-xl text-sm text-[var(--color-ink-muted)] leading-relaxed whitespace-pre-wrap">
+                <BioText text={profile.bio} />
+              </p>
+            )}
           </div>
         </div>
 
@@ -317,6 +343,32 @@ export default function Profile() {
       />
     </div>
   )
+}
+
+const BIO_URL_PATTERN = /(https?:\/\/[^\s]+|www\.[^\s]+)/gi
+
+function BioText({ text }) {
+  return text.split(BIO_URL_PATTERN).map((part, i) => {
+    if (!/^(https?:\/\/|www\.)/i.test(part)) return <Fragment key={i}>{part}</Fragment>
+
+    const trailing = part.match(/[.,!?;:]+$/)?.[0] || ''
+    const url = trailing ? part.slice(0, -trailing.length) : part
+    const href = url.toLowerCase().startsWith('www.') ? `https://${url}` : url
+
+    return (
+      <Fragment key={i}>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[var(--color-accent)] underline underline-offset-2 decoration-[var(--color-border)] hover:decoration-[var(--color-accent)] transition-colors"
+        >
+          {url}
+        </a>
+        {trailing}
+      </Fragment>
+    )
+  })
 }
 
 function ProfileCollectionCard({ collection, username, canSave, isSaved, onToggleSave, saveError }) {

@@ -13,6 +13,13 @@ import { ArrowLeft } from '../components/ui/Arrow'
 import { usePageMeta } from '../lib/seo'
 import { getRegion } from '../lib/regions'
 import { useSavedCollections } from '../hooks/useSavedCollections'
+import Flag from '../components/ui/Flag'
+
+const SKILL_LABELS = {
+  beginner: 'Beginner',
+  intermediate: 'Intermediate',
+  advanced: 'Advanced',
+}
 
 export default function Collection() {
   const { username, collectionName } = useParams()
@@ -26,6 +33,7 @@ export default function Collection() {
   const [editingMeta, setEditingMeta] = useState(null)
   const [notFound, setNotFound] = useState(false)
   const [showRename, setShowRename] = useState(false)
+  const [showInfo, setShowInfo] = useState(false)
   const [renameValue, setRenameValue] = useState('')
   const [renameEmoji, setRenameEmoji] = useState('')
   const [renameVisibility, setRenameVisibility] = useState('private')
@@ -249,8 +257,9 @@ export default function Collection() {
               <span className="text-lg shrink-0">{collection.emoji}</span>
             )}
             <button
-              onClick={canEdit ? openRename : undefined}
-              className={`font-serif text-base font-semibold tracking-tight text-[var(--color-ink)] truncate ${canEdit ? 'hover:underline underline-offset-2 decoration-[var(--color-border)] hover:decoration-[var(--color-ink)] transition-colors cursor-pointer' : ''}`}
+              onClick={canEdit ? openRename : () => setShowInfo(true)}
+              title={canEdit ? 'Edit collection' : 'Collection details'}
+              className="font-serif text-base font-semibold tracking-tight text-[var(--color-ink)] truncate hover:underline underline-offset-2 decoration-[var(--color-border)] hover:decoration-[var(--color-ink)] transition-colors cursor-pointer"
             >
               {collection.name}
             </button>
@@ -498,6 +507,58 @@ export default function Collection() {
           </Modal>
         </>
       )}
+
+      <Modal open={showInfo} onClose={() => setShowInfo(false)} title="Collection details">
+        <div className="space-y-5">
+          <div className="flex items-center gap-3 pb-4 border-b border-[var(--color-border)]">
+            <span className="shrink-0 text-[var(--color-ink-faint)]">
+              {collection.emoji || (
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="block">
+                  <circle cx="12" cy="12" r="9" />
+                  <ellipse cx="12" cy="12" rx="4" ry="9" />
+                  <path d="M3 12h18" />
+                </svg>
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="font-serif text-lg font-semibold text-[var(--color-ink)] truncate">{collection.name}</p>
+              <p className="text-xs text-[var(--color-ink-faint)] mt-0.5">by {username}</p>
+            </div>
+          </div>
+          <dl className="border border-[var(--color-border)] rounded-md p-4 space-y-3">
+            <dt className="text-xs font-medium text-[var(--color-ink-muted)] uppercase tracking-wider">
+              Collection details
+            </dt>
+            <InfoRow label="Region">
+              {region ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Flag code={region.code} size="text-sm" />
+                  {region.name}
+                </span>
+              ) : (
+                <span className="text-[var(--color-ink-faint)]">Not set</span>
+              )}
+            </InfoRow>
+            <InfoRow label="Skill level">
+              {collection.skillLevel
+                ? SKILL_LABELS[collection.skillLevel]
+                : <span className="text-[var(--color-ink-faint)]">Not set</span>}
+            </InfoRow>
+            <InfoRow label="Metas">
+              <span className="tabular-nums">{metas.length}</span>
+            </InfoRow>
+          </dl>
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
+function InfoRow({ label, children }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <dt className="eyebrow text-[var(--color-ink-faint)] shrink-0">{label}</dt>
+      <dd className="text-sm text-[var(--color-ink)] text-right truncate">{children}</dd>
     </div>
   )
 }

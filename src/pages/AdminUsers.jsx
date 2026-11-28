@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useAuth } from '../contexts/AuthContext'
 import { getAllUsers, getUserStats, setUserUnlimited } from '../lib/admin'
 import { avatarColorFromUsername } from '../lib/avatar'
 import { getRegion } from '../lib/regions'
@@ -12,9 +11,9 @@ import ConfirmDialog from '../components/ui/ConfirmDialog'
 import Flag from '../components/ui/Flag'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
 import Logo from '../components/ui/Logo'
+import AppNav from '../components/ui/AppNav'
 
 export default function AdminUsers() {
-  const { user } = useAuth()
   const [users, setUsers] = useState([])
   const [stats, setStats] = useState({})
   const [loading, setLoading] = useState(true)
@@ -32,7 +31,7 @@ export default function AdminUsers() {
     let active = true
     ;(async () => {
       try {
-        const all = (await getAllUsers()).filter((u) => u.uid !== user?.uid)
+        const all = await getAllUsers()
         const statsList = await Promise.all(
           all.map((u) => getUserStats(u.uid).catch(() => ({ collections: 0, metas: 0 })))
         )
@@ -48,7 +47,7 @@ export default function AdminUsers() {
       }
     })()
     return () => { active = false }
-  }, [user?.uid])
+  }, [])
 
   async function handleToggle() {
     if (!confirmTarget) return
@@ -70,19 +69,19 @@ export default function AdminUsers() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
-        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
-          <Link to="/admin" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--color-ink)]">
+        <div className="max-w-3xl mx-auto px-6 h-14 flex items-center justify-between gap-4">
+          <Link to="/dashboard" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--color-ink)] shrink-0">
             <Logo />
             Meta Collections
           </Link>
           <div className="flex items-center gap-4">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-[var(--color-ink-faint)]">Admin</span>
+            <AppNav current="admin" />
             <AvatarMenu />
           </div>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-6 py-10">
+      <main className="max-w-3xl mx-auto px-6 py-10">
         <p className="eyebrow mb-2">Admin</p>
         <h1 className="font-serif text-3xl font-semibold tracking-tight text-[var(--color-ink)]">Users</h1>
         <p className="text-sm text-[var(--color-ink-faint)] mt-2">

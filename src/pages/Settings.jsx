@@ -9,7 +9,7 @@ import Avatar from '../components/ui/Avatar'
 import AvatarMenu from '../components/ui/AvatarMenu'
 import ColorPicker from '../components/ui/ColorPicker'
 import Logo from '../components/ui/Logo'
-import { setUsername, setAvatarColor, setProfileVisibility, setCountry } from '../lib/users'
+import { setUsername, setAvatarColor, setProfileVisibility, setCountry, setBio } from '../lib/users'
 import { avatarColorFromUsername } from '../lib/avatar'
 import { COUNTRIES } from '../lib/regions'
 import Flag from '../components/ui/Flag'
@@ -36,6 +36,7 @@ export default function Settings() {
   const [avatarColor, setAvatarColorValue] = useState('')
   const [visibilityValue, setVisibilityValue] = useState('public')
   const [countryValue, setCountryValue] = useState('')
+  const [bioValue, setBioValue] = useState('')
   const [profileError, setProfileError] = useState('')
   const [profileSuccess, setProfileSuccess] = useState('')
   const [savingProfile, setSavingProfile] = useState(false)
@@ -56,12 +57,13 @@ export default function Settings() {
       }
       setVisibilityValue(userProfile?.profileVisibility || 'public')
       setCountryValue(userProfile?.country || '')
+      setBioValue(userProfile?.bio || '')
     }
   }, [userProfile])
 
   const originalUsername = userProfile?.username || ''
   const originalColor = userProfile?.avatarColor || avatarColorFromUsername(userProfile?.username || '')
-  const profileChanged = usernameValue.trim() !== originalUsername || avatarColor !== originalColor || visibilityValue !== (userProfile?.profileVisibility || 'public') || countryValue !== (userProfile?.country || '')
+  const profileChanged = usernameValue.trim() !== originalUsername || avatarColor !== originalColor || visibilityValue !== (userProfile?.profileVisibility || 'public') || countryValue !== (userProfile?.country || '') || bioValue.trim() !== (userProfile?.bio || '')
 
   useEffect(() => {
     setAvatarColorValue(originalColor)
@@ -93,6 +95,11 @@ export default function Settings() {
       setProfileError('Invalid color')
       return
     }
+    const trimmedBio = bioValue.trim()
+    if (trimmedBio.length > 200) {
+      setProfileError('Bio must be 200 characters or fewer')
+      return
+    }
 
     setSavingProfile(true)
     try {
@@ -108,7 +115,10 @@ export default function Settings() {
       if ((countryValue || null) !== (userProfile?.country || null)) {
         await setCountry(user.uid, countryValue)
       }
-      setUserProfile({ ...userProfile, username: trimmed, usernameLower: trimmed.toLowerCase(), avatarColor, profileVisibility: visibilityValue, country: countryValue || null })
+      if (trimmedBio !== (userProfile?.bio || '')) {
+        await setBio(user.uid, trimmedBio || null)
+      }
+      setUserProfile({ ...userProfile, username: trimmed, usernameLower: trimmed.toLowerCase(), avatarColor, profileVisibility: visibilityValue, country: countryValue || null, bio: trimmedBio || null })
       setProfileSuccess('Saved')
       setTimeout(() => setProfileSuccess(''), 2000)
     } catch (err) {
@@ -188,6 +198,24 @@ export default function Settings() {
                       className="w-full px-3 py-2 text-sm bg-transparent border border-[var(--color-border)] rounded-md text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:outline-none focus:border-[var(--color-ink)] transition-colors"
                     />
                   </div>
+                </section>
+
+                <section className="mb-10">
+                  <div className="flex items-end justify-between gap-4 mb-3">
+                    <h3 className="font-serif text-base font-semibold text-[var(--color-ink)]">Bio</h3>
+                    <span className="font-mono text-[10px] text-[var(--color-ink-faint)] tabular-nums">{bioValue.length}/200</span>
+                  </div>
+                  <textarea
+                    value={bioValue}
+                    onChange={(e) => setBioValue(e.target.value)}
+                    maxLength={200}
+                    rows={3}
+                    placeholder="A little about you (optional)"
+                    className="w-full px-3 py-2 text-sm bg-transparent border border-[var(--color-border)] rounded-md text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:outline-none focus:border-[var(--color-ink)] transition-colors resize-y"
+                  />
+                  <p className="text-xs text-[var(--color-ink-faint)] mt-2">
+                    Optional. Shown on your profile.
+                  </p>
                 </section>
 
                 <section className="mb-10">

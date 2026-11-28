@@ -1,10 +1,13 @@
 import { NavLink } from 'react-router-dom'
+import { useAuth } from '../../contexts/AuthContext'
 
 export default function AppNav({ current }) {
+  const { isAdmin } = useAuth()
   const links = [
     { to: '/dashboard', key: 'dashboard', label: 'Dashboard' },
     { to: '/discover', key: 'discover', label: 'Discover' },
   ]
+  if (isAdmin) links.push({ to: '/admin', key: 'admin', label: 'Admin' })
 
   return (
     <nav className="flex items-center gap-1">

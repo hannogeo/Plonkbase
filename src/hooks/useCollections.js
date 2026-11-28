@@ -16,8 +16,8 @@ import {
 import { db } from '../lib/firebase'
 import { getUserUid } from '../lib/users'
 
-const MAX_COLLECTIONS = 3
-const MAX_METAS = 100
+const MAX_COLLECTIONS = 5
+const MAX_METAS = 1000
 
 // Unlimited status is managed by an admin in users/{uid}.unlimited.
 export function effectiveLimits(unlimited) {

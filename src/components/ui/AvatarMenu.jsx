@@ -3,18 +3,16 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { avatarColorFromUsername } from '../../lib/avatar'
 import Avatar from './Avatar'
-import ConfirmDialog from './ConfirmDialog'
 
 export default function AvatarMenu({ size = 30 }) {
-  const { userProfile, isAdmin, logout } = useAuth()
+  const { userProfile, isAdmin } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [closing, setClosing] = useState(false)
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const ref = useRef(null)
   const closeTimer = useRef(null)
 
-  const username = userProfile?.username || (isAdmin ? 'Admin' : '')
+  const username = userProfile?.username || ''
   const color = userProfile?.avatarColor || avatarColorFromUsername(username)
 
   function openMenu() {
@@ -49,11 +47,6 @@ export default function AvatarMenu({ size = 30 }) {
     if (closeTimer.current) clearTimeout(closeTimer.current)
   }, [])
 
-  async function handleLogout() {
-    await logout()
-    navigate('/login')
-  }
-
   return (
     <div
       className="relative"
@@ -78,54 +71,29 @@ export default function AvatarMenu({ size = 30 }) {
             }`}
           >
             <div className="px-3 py-1.5 text-xs text-[var(--color-ink-faint)] truncate border-b border-[var(--color-border)]/50 mb-1">
-              {isAdmin ? 'Admin account' : username}
+              {isAdmin ? `${username} · Admin` : username}
             </div>
-            {!isAdmin && (
-              <button
-                onClick={() => {
-                  closeMenu()
-                  navigate(`/${username}`)
-                }}
-                className="w-full text-left px-3 py-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-border)]/30 transition-colors cursor-pointer"
-              >
-                Profile
-              </button>
-            )}
-            {!isAdmin && (
-              <button
-                onClick={() => {
-                  closeMenu()
-                  navigate('/settings')
-                }}
-                className="w-full text-left px-3 py-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-border)]/30 transition-colors cursor-pointer"
-              >
-                Settings
-              </button>
-            )}
-            {isAdmin && (
-              <button
-                onClick={() => {
-                  closeMenu()
-                  setShowLogoutConfirm(true)
-                }}
-                className="w-full text-left px-3 py-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-border)]/30 transition-colors cursor-pointer"
-              >
-                Log out
-              </button>
-            )}
+            <button
+              onClick={() => {
+                closeMenu()
+                navigate(`/${username}`)
+              }}
+              className="w-full text-left px-3 py-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-border)]/30 transition-colors cursor-pointer"
+            >
+              Profile
+            </button>
+            <button
+              onClick={() => {
+                closeMenu()
+                navigate('/settings')
+              }}
+              className="w-full text-left px-3 py-2 text-sm text-[var(--color-ink)] hover:bg-[var(--color-border)]/30 transition-colors cursor-pointer"
+            >
+              Settings
+            </button>
           </div>
         </>
       )}
-
-      <ConfirmDialog
-        open={showLogoutConfirm}
-        onClose={() => setShowLogoutConfirm(false)}
-        onConfirm={handleLogout}
-        title="Log out?"
-        message="You will be signed out of the admin account."
-        confirmLabel="Log out"
-        variant="primary"
-      />
     </div>
   )
 }
