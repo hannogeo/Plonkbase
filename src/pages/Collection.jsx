@@ -204,7 +204,7 @@ export default function Collection() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
-        <div className="max-w-5xl mx-auto px-6 h-14 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 group">
+        <div className="max-w-4xl mx-auto px-6 h-14 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 group">
           <div className="flex items-center gap-2 min-w-0">
             <button
               onClick={() => user ? navigate('/dashboard') : navigate('/')}
@@ -276,7 +276,7 @@ export default function Collection() {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-6 py-10">
+      <main className="max-w-4xl mx-auto px-6 py-10">
 
         {!user && (
           <div className="mb-8 flex items-center justify-between gap-4 border-y border-[var(--color-border)] py-3">
@@ -410,7 +410,6 @@ export default function Collection() {
             initialText={editingMeta?.text}
             initialMapData={editingMeta?.mapData}
             initialExamples={editingMeta?.examples}
-            initialStreetViewIndex={editingMeta?.streetViewIndex}
             formKey={editingMeta?.id}
           />
 
