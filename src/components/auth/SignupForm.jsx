@@ -3,17 +3,19 @@ import { useAuth } from '../../contexts/AuthContext'
 import { Link, useNavigate } from 'react-router-dom'
 import Button from '../ui/Button'
 import PasswordInput from './PasswordInput'
-import { setUsername, setAvatarColor, setProfileVisibility } from '../../lib/users'
+import { createProfile } from '../../lib/users'
 import { randomAvatarColor } from '../../lib/avatar'
+import { COUNTRIES } from '../../lib/regions'
 
 export default function SignupForm() {
   const [email, setEmail] = useState('')
   const [username, setUsernameValue] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [countryValue, setCountryValue] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const { signup } = useAuth()
+  const { signup, setUserProfile } = useAuth()
   const navigate = useNavigate()
 
   async function handleSubmit(e) {
@@ -40,9 +42,20 @@ export default function SignupForm() {
     setLoading(true)
     try {
       const cred = await signup(email, password)
-      await setUsername(cred.user.uid, trimmedUsername)
-      await setAvatarColor(cred.user.uid, randomAvatarColor())
-      await setProfileVisibility(cred.user.uid, 'public')
+      const avatarColor = randomAvatarColor()
+      const country = countryValue || null
+      await createProfile(cred.user.uid, {
+        username: trimmedUsername,
+        avatarColor,
+        country,
+      })
+      setUserProfile({
+        username: trimmedUsername,
+        usernameLower: trimmedUsername.toLowerCase(),
+        avatarColor,
+        profileVisibility: 'public',
+        country,
+      })
       navigate('/dashboard')
     } catch (err) {
       if (err.message === 'Username is already taken') {
@@ -88,6 +101,22 @@ export default function SignupForm() {
           placeholder="3-20 characters"
           className="w-full px-3 py-2 text-sm bg-transparent border border-[var(--color-border)] rounded-md text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:outline-none focus:border-[var(--color-ink)] transition-colors"
         />
+      </div>
+      <div>
+        <label htmlFor="signup-country" className="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5 uppercase tracking-wider">
+          Country <span className="normal-case tracking-normal text-[var(--color-ink-faint)]">(optional)</span>
+        </label>
+        <select
+          id="signup-country"
+          value={countryValue}
+          onChange={(e) => setCountryValue(e.target.value)}
+          className="w-full px-3 py-2 text-sm bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded-md text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-ink)] transition-colors cursor-pointer"
+        >
+          <option value="">No country</option>
+          {COUNTRIES.map((country) => (
+            <option key={country.code} value={country.code}>{country.name}</option>
+          ))}
+        </select>
       </div>
       <PasswordInput
         id="signup-password"

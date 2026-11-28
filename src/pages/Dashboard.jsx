@@ -109,7 +109,14 @@ export default function Dashboard() {
 
       <main className="max-w-3xl mx-auto px-6 py-10">
         <div className="mb-10">
-          <p className="eyebrow mb-2">Workspace</p>
+          <p className="eyebrow mb-2 flex items-center gap-2">
+            Workspace
+            {userProfile?.unlimited && (
+              <span className="inline-flex items-center rounded border border-[var(--color-accent)]/40 bg-[var(--color-accent-soft)] px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[var(--color-accent)]">
+                Unlimited
+              </span>
+            )}
+          </p>
           <h2 className="font-serif text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
             {collections.length === 0 ? 'Welcome' : 'Your collections'}
           </h2>

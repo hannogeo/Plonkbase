@@ -16,10 +16,10 @@ import {
 import { db } from '../lib/firebase'
 import { getUserUid } from '../lib/users'
 
-const MAX_COLLECTIONS = 5
-const MAX_METAS = 1000
+const MAX_COLLECTIONS = 3
+const MAX_METAS = 100
 
-// Users with `unlimited: true` on users/{uid} are not capped (see AGENTS.md).
+// Unlimited status is managed by an admin in users/{uid}.unlimited.
 export function effectiveLimits(unlimited) {
   return {
     maxCollections: unlimited ? Infinity : MAX_COLLECTIONS,
@@ -161,7 +161,7 @@ export function useCollections(userId, { unlimited = false } = {}) {
     return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
   }
 
-  async function addMeta(collectionId, { text, mapData, examples }) {
+  async function addMeta(collectionId, { text, mapData, examples, streetViewIndex }) {
     const colDoc = await getDoc(doc(db, 'users', userId, 'collections', collectionId))
     const colData = colDoc.data()
 
@@ -175,6 +175,7 @@ export function useCollections(userId, { unlimited = false } = {}) {
         text,
         mapData: mapData || null,
         examples: examples || null,
+        streetViewIndex: streetViewIndex ?? 0,
         createdAt: serverTimestamp(),
         order: colData.metaCount,
       }
@@ -187,11 +188,12 @@ export function useCollections(userId, { unlimited = false } = {}) {
     return metaRef.id
   }
 
-  async function updateMeta(collectionId, metaId, { text, mapData, examples }) {
+  async function updateMeta(collectionId, metaId, { text, mapData, examples, streetViewIndex }) {
     await updateDoc(doc(db, 'users', userId, 'collections', collectionId, 'metas', metaId), {
       text,
       mapData: mapData || null,
       examples: examples || null,
+      streetViewIndex: streetViewIndex ?? 0,
     })
   }
 

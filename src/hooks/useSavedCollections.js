@@ -107,6 +107,7 @@ export function useFollows(profileUid, viewerUid) {
   const [followers, setFollowers] = useState([])
   const [following, setFollowing] = useState([])
   const [myFollowing, setMyFollowing] = useState([])
+  const [profiles, setProfiles] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
 
@@ -114,6 +115,7 @@ export function useFollows(profileUid, viewerUid) {
     if (!profileUid) {
       setFollowers([])
       setFollowing([])
+      setProfiles({})
       setLoading(false)
       setError(false)
       return
@@ -132,11 +134,20 @@ export function useFollows(profileUid, viewerUid) {
       () => setError(true)
     )
 
+    // Follow docs keep a username/color snapshot, but those go stale after a
+    // rename or color change. Resolve live user docs so both lists agree.
+    const un3 = onSnapshot(collection(db, 'users'), (snap) => {
+      const next = {}
+      for (const d of snap.docs) next[d.id] = d.data()
+      setProfiles(next)
+    }, () => {})
+
     const t = setTimeout(() => setLoading(false), 1)
 
     return () => {
       un1()
       un2()
+      un3()
       clearTimeout(t)
     }
   }, [profileUid])
@@ -180,5 +191,5 @@ export function useFollows(profileUid, viewerUid) {
     await batch.commit()
   }, [profileUid, viewerUid])
 
-  return { followers, following, followersCount: followers.length, followingCount: following.length, isFollowing, follow, unfollow, loading, error }
+  return { followers, following, profiles, followersCount: followers.length, followingCount: following.length, isFollowing, follow, unfollow, loading, error }
 }

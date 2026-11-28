@@ -9,8 +9,10 @@ import Avatar from '../components/ui/Avatar'
 import AvatarMenu from '../components/ui/AvatarMenu'
 import ColorPicker from '../components/ui/ColorPicker'
 import Logo from '../components/ui/Logo'
-import { setUsername, setAvatarColor, setProfileVisibility } from '../lib/users'
+import { setUsername, setAvatarColor, setProfileVisibility, setCountry } from '../lib/users'
 import { avatarColorFromUsername } from '../lib/avatar'
+import { COUNTRIES } from '../lib/regions'
+import Flag from '../components/ui/Flag'
 import { usePageMeta } from '../lib/seo'
 
 const themes = [
@@ -33,6 +35,7 @@ export default function Settings() {
   const [usernameValue, setUsernameValue] = useState('')
   const [avatarColor, setAvatarColorValue] = useState('')
   const [visibilityValue, setVisibilityValue] = useState('public')
+  const [countryValue, setCountryValue] = useState('')
   const [profileError, setProfileError] = useState('')
   const [profileSuccess, setProfileSuccess] = useState('')
   const [savingProfile, setSavingProfile] = useState(false)
@@ -52,12 +55,13 @@ export default function Settings() {
         setUsernameValue(userProfile.username)
       }
       setVisibilityValue(userProfile?.profileVisibility || 'public')
+      setCountryValue(userProfile?.country || '')
     }
   }, [userProfile])
 
   const originalUsername = userProfile?.username || ''
   const originalColor = userProfile?.avatarColor || avatarColorFromUsername(userProfile?.username || '')
-  const profileChanged = usernameValue.trim() !== originalUsername || avatarColor !== originalColor || visibilityValue !== (userProfile?.profileVisibility || 'public')
+  const profileChanged = usernameValue.trim() !== originalUsername || avatarColor !== originalColor || visibilityValue !== (userProfile?.profileVisibility || 'public') || countryValue !== (userProfile?.country || '')
 
   useEffect(() => {
     setAvatarColorValue(originalColor)
@@ -101,7 +105,10 @@ export default function Settings() {
       if (visibilityValue !== (userProfile?.profileVisibility || 'public')) {
         await setProfileVisibility(user.uid, visibilityValue)
       }
-      setUserProfile({ ...userProfile, username: trimmed, usernameLower: trimmed.toLowerCase(), avatarColor, profileVisibility: visibilityValue })
+      if ((countryValue || null) !== (userProfile?.country || null)) {
+        await setCountry(user.uid, countryValue)
+      }
+      setUserProfile({ ...userProfile, username: trimmed, usernameLower: trimmed.toLowerCase(), avatarColor, profileVisibility: visibilityValue, country: countryValue || null })
       setProfileSuccess('Saved')
       setTimeout(() => setProfileSuccess(''), 2000)
     } catch (err) {
@@ -191,6 +198,26 @@ export default function Settings() {
                       <ColorPicker value={avatarColor} onChange={setAvatarColorValue} />
                     </div>
                   </div>
+                </section>
+
+                <section className="mb-10">
+                  <h3 className="font-serif text-base font-semibold text-[var(--color-ink)] mb-3">Country</h3>
+                  <div className="flex items-center gap-3 max-w-xs">
+                    <select
+                      value={countryValue}
+                      onChange={(e) => setCountryValue(e.target.value)}
+                      className="flex-1 px-3 py-2 text-sm bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded-md text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-ink)] transition-colors cursor-pointer"
+                    >
+                      <option value="">No country</option>
+                      {COUNTRIES.map((country) => (
+                        <option key={country.code} value={country.code}>{country.name}</option>
+                      ))}
+                    </select>
+                    {countryValue && <Flag code={countryValue} size="text-xl" />}
+                  </div>
+                  <p className="text-xs text-[var(--color-ink-faint)] mt-2">
+                    Optional. Shown as a flag on your profile.
+                  </p>
                 </section>
 
                 <section className="mb-10">

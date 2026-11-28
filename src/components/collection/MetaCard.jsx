@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { MapContainer, Marker } from 'react-leaflet'
 import MapTileLayer from './MapTileLayer'
+import StreetViewPane from './StreetViewPane'
+import { resolveStreetViewUrl } from '../../lib/streetview'
 import L from 'leaflet'
 import FitBounds from './FitBounds'
 
@@ -37,6 +40,24 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
   const [expanded, setExpanded] = useState(false)
   const menuRef = useRef(null)
 
+  const examples = meta.examples || []
+  const savedIndex = Number.isInteger(meta.streetViewIndex) ? meta.streetViewIndex : 0
+  const svExample = examples.length > 0
+    ? examples[Math.min(Math.max(savedIndex, 0), examples.length - 1)]
+    : null
+  const svUrl = svExample?.url || null
+  const [svResolved, setSvResolved] = useState(null)
+
+  useEffect(() => {
+    setSvResolved(null)
+    if (!svUrl) return
+    let cancelled = false
+    resolveStreetViewUrl(svUrl).then((resolved) => {
+      if (!cancelled) setSvResolved(resolved)
+    })
+    return () => { cancelled = true }
+  }, [svUrl])
+
   useEffect(() => {
     if (!menuOpen) return
     function handleClick(e) {
@@ -47,6 +68,13 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
     document.addEventListener('mousedown', handleClick)
     return () => document.removeEventListener('mousedown', handleClick)
   }, [menuOpen])
+
+  useEffect(() => {
+    if (!expanded) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previousOverflow }
+  }, [expanded])
 
   useEffect(() => {
     if (!expanded) return
@@ -84,34 +112,49 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
             )}
 
             {meta.mapData && (
-              <div className="relative h-[360px] rounded-md overflow-hidden border border-[var(--color-border)]">
+              <div className={`relative rounded-md overflow-hidden border border-[var(--color-border)] ${svExample ? 'h-[480px]' : 'h-[360px]'}`}>
                 {!expanded && (
-                  <MapContainer
-                    center={[0, 0]}
-                    zoom={2}
-                    style={{ height: '100%', width: '100%' }}
-                    scrollWheelZoom={true}
-                    dragging={true}
-                    doubleClickZoom={false}
-                    touchZoom={true}
-                    className="collection-map"
-                  >
-                    {renderMap()}
-                  </MapContainer>
-                )}
-                {!expanded && (
-                  <button
-                    onClick={() => setExpanded(true)}
-                    className="absolute top-2 right-2 z-[5] w-7 h-7 flex items-center justify-center rounded bg-[var(--color-surface-raised)] border border-[var(--color-border)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface)] shadow-sm transition-colors cursor-pointer"
-                    title="Expand map"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M15 3h6v6"/>
-                      <path d="M9 21H3v-6"/>
-                      <path d="M21 3l-7 7"/>
-                      <path d="M3 21l7-7"/>
-                    </svg>
-                  </button>
+                  <div className="flex h-full">
+                    <div className="relative flex-1 min-w-0 h-full">
+                      <MapContainer
+                        center={[0, 0]}
+                        zoom={2}
+                        style={{ height: '100%', width: '100%' }}
+                        scrollWheelZoom={true}
+                        dragging={true}
+                        doubleClickZoom={false}
+                        touchZoom={true}
+                        className="collection-map"
+                      >
+                        {renderMap()}
+                      </MapContainer>
+                      <button
+                        onClick={() => setExpanded(true)}
+                        className="absolute top-2 right-2 z-[5] w-7 h-7 flex items-center justify-center rounded bg-[var(--color-surface-raised)] border border-[var(--color-border)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface)] shadow-sm transition-colors cursor-pointer"
+                        title="Expand map"
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M15 3h6v6"/>
+                          <path d="M9 21H3v-6"/>
+                          <path d="M21 3l-7 7"/>
+                          <path d="M3 21l7-7"/>
+                        </svg>
+                      </button>
+                    </div>
+                    {svExample && (
+                      <div className="flex-1 min-w-0 h-full border-l border-[var(--color-border)]">
+                        <StreetViewPane
+                          key={svResolved?.thumbUrl || svUrl}
+                          thumbUrl={svResolved?.thumbUrl}
+                          fallbackThumbUrl={svResolved?.fallbackThumbUrl}
+                          embedUrl={svResolved?.embedUrl}
+                          linkUrl={svUrl}
+                          title={svExample.title || 'Street View'}
+                          loading={!svResolved}
+                        />
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             )}
@@ -175,48 +218,44 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
         </div>
       </div>
 
-      {expanded && (
+      {expanded && createPortal(
         <div
-          className="fixed inset-0 z-[9000] bg-black/40 animate-overlay-in"
+          className="fixed inset-0 h-dvh z-[9000] bg-black/40 animate-overlay-in"
           onClick={() => setExpanded(false)}
         >
-          <div className="fixed inset-0 flex items-center justify-center">
+          <div className="w-full h-full flex items-center justify-center p-4 sm:p-8">
             <div
-              className="relative w-full max-w-6xl h-[80vh] max-h-[90vh] rounded-lg overflow-hidden border border-[var(--color-border)] shadow-2xl bg-[var(--color-surface)] animate-map-pop-in flex flex-col"
+              className="relative w-full max-w-6xl h-[80dvh] max-h-[90dvh] rounded-lg overflow-hidden border border-[var(--color-border)] shadow-2xl bg-[var(--color-surface)] animate-map-pop-in flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
-            {meta.text && (
-              <div className="relative px-4 py-3 pr-12 border-b border-[var(--color-border)] text-sm text-[var(--color-ink)] whitespace-pre-wrap break-words">
-                {meta.text}
-                <button
-                  onClick={() => setExpanded(false)}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 z-[10000] w-6 h-6 flex items-center justify-center rounded-md bg-[var(--color-surface-raised)] border border-[var(--color-border)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface)] shadow-sm transition-colors cursor-pointer"
-                  title="Close"
+              <div className="flex-1 min-h-0">
+                <MapContainer
+                  center={[0, 0]}
+                  zoom={2}
+                  style={{ height: '100%', width: '100%' }}
+                  scrollWheelZoom={true}
+                  dragging={true}
+                  doubleClickZoom={true}
+                  touchZoom={true}
+                  className="collection-map"
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="18" y1="6" x2="6" y2="18"/>
-                    <line x1="6" y1="6" x2="18" y2="18"/>
-                  </svg>
-                </button>
+                  {renderMap()}
+                </MapContainer>
               </div>
-            )}
-            <div className="flex-1 min-h-0">
-              <MapContainer
-                center={[0, 0]}
-                zoom={2}
-                style={{ height: '100%', width: '100%' }}
-                scrollWheelZoom={true}
-                dragging={true}
-                doubleClickZoom={true}
-                touchZoom={true}
-                className="collection-map"
+              <button
+                onClick={() => setExpanded(false)}
+                className="absolute top-2 right-2 z-[10000] w-7 h-7 flex items-center justify-center rounded-md bg-[var(--color-surface-raised)] border border-[var(--color-border)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface)] shadow-sm transition-colors cursor-pointer"
+                title="Close"
               >
-                {renderMap()}
-              </MapContainer>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"/>
+                  <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+              </button>
             </div>
           </div>
-          </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   )

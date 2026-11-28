@@ -2,18 +2,37 @@ import { useState, useEffect } from 'react'
 import Modal from '../ui/Modal'
 import Button from '../ui/Button'
 import MapEditor from './MapEditor'
+import StreetViewPane from './StreetViewPane'
+import { resolveStreetViewUrl } from '../../lib/streetview'
 
 const MAX_EXAMPLES = 3
 const MAX_CHARS = 1000
 const URL_PATTERN = /^https:\/\/maps\.app\.goo\.gl\/.+/
 
-function MetaForm({ onSubmit, initialText, initialMapData, initialExamples, submitLabel, externalError }) {
+function MetaForm({ onSubmit, initialText, initialMapData, initialExamples, initialStreetViewIndex, submitLabel, externalError }) {
   const [text, setText] = useState(initialText || '')
   const [mapData, setMapData] = useState(initialMapData || null)
   const [useMap, setUseMap] = useState(!!initialMapData)
   const [examples, setExamples] = useState(initialExamples || [])
+  const [streetViewIndex, setStreetViewIndex] = useState(initialStreetViewIndex ?? 0)
+  const [preview, setPreview] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  const selectedIndex = examples.length > 0
+    ? Math.min(Math.max(streetViewIndex, 0), examples.length - 1)
+    : 0
+  const selectedUrl = examples[selectedIndex]?.url?.trim() || null
+
+  useEffect(() => {
+    setPreview(null)
+    if (!selectedUrl || !URL_PATTERN.test(selectedUrl)) return
+    let cancelled = false
+    resolveStreetViewUrl(selectedUrl).then((resolved) => {
+      if (!cancelled) setPreview(resolved)
+    })
+    return () => { cancelled = true }
+  }, [selectedUrl])
 
   function updateExample(index, field, value) {
     const updated = [...examples]
@@ -28,6 +47,8 @@ function MetaForm({ onSubmit, initialText, initialMapData, initialExamples, subm
 
   function removeExample(index) {
     setExamples(examples.filter((_, i) => i !== index))
+    if (index < streetViewIndex) setStreetViewIndex(streetViewIndex - 1)
+    else if (index === streetViewIndex) setStreetViewIndex(0)
   }
 
   function getValidExamples() {
@@ -37,6 +58,17 @@ function MetaForm({ onSubmit, initialText, initialMapData, initialExamples, subm
         title: e.title.trim() || `Example ${i + 1}`,
         url: e.url.trim(),
       }))
+  }
+
+  // Map the chosen raw example index to its position among non-empty links.
+  function getStreetViewIndexForSave() {
+    let validIndex = 0
+    for (let i = 0; i < examples.length; i++) {
+      if (!examples[i].url.trim()) continue
+      if (i === streetViewIndex) return validIndex
+      validIndex++
+    }
+    return 0
   }
 
   async function handleSubmit(e) {
@@ -68,6 +100,7 @@ function MetaForm({ onSubmit, initialText, initialMapData, initialExamples, subm
         text: text.trim(),
         mapData: useMap ? mapData : null,
         examples: validExamples.length > 0 ? validExamples : null,
+        streetViewIndex: getStreetViewIndexForSave(),
       })
     } catch (err) {
       setError(err.message)
@@ -152,6 +185,19 @@ function MetaForm({ onSubmit, initialText, initialMapData, initialExamples, subm
           <div className="space-y-2 mb-3">
             {examples.map((ex, i) => (
               <div key={i} className="flex items-center gap-2">
+                {examples.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setStreetViewIndex(i)}
+                    title="Show this link on the card"
+                    aria-label={`Show example ${i + 1} on the card`}
+                    className="shrink-0 w-5 h-8 flex items-center justify-center rounded text-[var(--color-ink-faint)] hover:text-[var(--color-accent)] transition-colors cursor-pointer"
+                  >
+                    <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${i === streetViewIndex ? 'border-[var(--color-accent)]' : 'border-[var(--color-border-hover)]'}`}>
+                      {i === streetViewIndex && <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)]" />}
+                    </span>
+                  </button>
+                )}
                 <input
                   type="text"
                   value={ex.title}
@@ -176,6 +222,11 @@ function MetaForm({ onSubmit, initialText, initialMapData, initialExamples, subm
               </div>
             ))}
           </div>
+        )}
+        {examples.length > 1 && (
+          <p className="text-[11px] text-[var(--color-ink-faint)] mb-2">
+            Select a link to show it on the card.
+          </p>
         )}
         {examples.length > 0 && examples.length < MAX_EXAMPLES && (
           <button
@@ -202,6 +253,46 @@ function MetaForm({ onSubmit, initialText, initialMapData, initialExamples, subm
         )}
       </div>
 
+      {examples.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-xs font-medium text-[var(--color-ink-muted)] uppercase tracking-wider">
+              Card preview
+            </label>
+            <span className="text-[11px] text-[var(--color-ink-faint)] tabular-nums">
+              Example {selectedIndex + 1}
+            </span>
+          </div>
+          <div
+            className="mx-auto flex overflow-hidden rounded-md border border-[var(--color-border)] bg-[var(--color-surface-sunken)]"
+            style={{ width: '100%', maxWidth: 499, aspectRatio: '856 / 480' }}
+          >
+            <div className="flex-1 min-w-0 h-full flex items-center justify-center border-r border-[var(--color-border)] bg-[var(--color-surface-sunken)]">
+              <span className="eyebrow text-[var(--color-ink-faint)]">Map</span>
+            </div>
+            <div className="flex-1 min-w-0 h-full">
+              {selectedUrl && URL_PATTERN.test(selectedUrl) ? (
+                <StreetViewPane
+                  thumbUrl={preview?.thumbUrl}
+                  fallbackThumbUrl={preview?.fallbackThumbUrl}
+                  embedUrl={preview?.embedUrl}
+                  linkUrl={selectedUrl}
+                  title={examples[selectedIndex].title || 'Street View'}
+                  loading={!preview}
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center px-3 text-center text-[11px] text-[var(--color-ink-faint)]">
+                  Enter a Street View link to see the preview
+                </div>
+              )}
+            </div>
+          </div>
+          <p className="mt-1.5 text-[11px] text-[var(--color-ink-faint)]">
+            The selected link is shown on the right half of the meta card.
+          </p>
+        </div>
+      )}
+
       <Button
         type="submit"
         disabled={loading || !text.trim() || !(useMap && mapData) || validCount === 0}
@@ -213,7 +304,7 @@ function MetaForm({ onSubmit, initialText, initialMapData, initialExamples, subm
   )
 }
 
-export default function MetaFormModal({ open, onClose, onSubmit, title, initialText, initialMapData, initialExamples, submitLabel, error: externalError, formKey }) {
+export default function MetaFormModal({ open, onClose, onSubmit, title, initialText, initialMapData, initialExamples, initialStreetViewIndex, submitLabel, error: externalError, formKey }) {
   return (
     <Modal open={open} onClose={onClose} title={title} wide>
       <div key={formKey || 'add'}>
@@ -222,6 +313,7 @@ export default function MetaFormModal({ open, onClose, onSubmit, title, initialT
           initialText={initialText}
           initialMapData={initialMapData}
           initialExamples={initialExamples}
+          initialStreetViewIndex={initialStreetViewIndex}
           submitLabel={submitLabel}
           externalError={externalError}
         />

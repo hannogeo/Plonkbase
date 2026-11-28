@@ -7,7 +7,7 @@ import LoadingSpinner from '../components/ui/LoadingSpinner'
 import Button from '../components/ui/Button'
 import Flag from '../components/ui/Flag'
 import Logo from '../components/ui/Logo'
-import { ArrowRight } from '../components/ui/Arrow'
+import { ArrowRight, ArrowLeft } from '../components/ui/Arrow'
 import { usePageMeta } from '../lib/seo'
 
 const PIN_COLORS = ['#e53935', '#1e88e5', '#43a047']
@@ -71,16 +71,19 @@ function DashboardMockup() {
 function CollectionMockup() {
   return (
     <div className="bg-[var(--color-surface)] relative">
-      <div className="h-11 border-b border-[var(--color-border)] grid grid-cols-3 items-center px-5">
+      <div className="h-11 border-b border-[var(--color-border)] flex items-center justify-between gap-4 px-8">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="text-xs text-[var(--color-ink-muted)]">{'\u2190'} All</span>
+          <span className="flex items-center gap-1 text-xs text-[var(--color-ink-muted)] shrink-0">
+            <ArrowLeft size={11} /> All
+          </span>
           <span className="text-lg">{'\u{1F3F0}'}</span>
-          <span className="text-xs font-semibold tracking-tight text-[var(--color-ink)]">Europe</span>
+          <span className="text-xs font-semibold tracking-tight text-[var(--color-ink)] truncate">Europe</span>
           <span className="text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-ink-faint)] shrink-0">
             Private
           </span>
         </div>
-        <div className="flex justify-center">
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--color-ink-faint)]">2 metas</span>
           <span className="text-[11px] font-medium text-[var(--color-surface)] bg-[var(--color-ink)] rounded-md px-2.5 py-1">
             + Add meta
           </span>
@@ -93,6 +96,8 @@ function CollectionMockup() {
           center={[58.8, 25.5]}
           zoom={5}
           pinIndex={0}
+          pano="/mock-estonia.jpg?v=3"
+          linkTitle="Estonia"
         />
         <MockMeta
           number={2}
@@ -100,6 +105,8 @@ function CollectionMockup() {
           center={[52.15, 5.3]}
           zoom={5}
           pinIndex={1}
+          pano="/mock-netherlands.jpg?v=3"
+          linkTitle="Netherlands"
         />
       </div>
     </div>
@@ -158,7 +165,7 @@ function MockCard({ emoji, name, metas, visibility, skill, region, regionCode, b
   )
 }
 
-function MockMeta({ number, text, center, zoom, pinIndex = 0 }) {
+function MockMeta({ number, text, center, zoom, pinIndex = 0, pano, linkTitle }) {
   return (
     <div className="bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded-lg p-4">
       <div className="flex gap-3">
@@ -167,11 +174,29 @@ function MockMeta({ number, text, center, zoom, pinIndex = 0 }) {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-xs text-[var(--color-ink)] leading-relaxed">{text}</p>
-          <div className="mt-3 h-36 rounded-md border border-[var(--color-border)] overflow-hidden pointer-events-none">
-            <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} attributionControl={false} zoomControl={false} dragging={false} doubleClickZoom={false} touchZoom={false} keyboard={false} style={{ height: '100%', width: '100%' }} className="mock-map">
-              <MapTileLayer />
-              <Marker position={center} icon={pinIcons[pinIndex]} />
-            </MapContainer>
+          <div className="mt-3 flex h-44 rounded-md border border-[var(--color-border)] overflow-hidden pointer-events-none">
+            <div className="relative w-1/2 min-w-0 h-full border-r border-[var(--color-border)]">
+              <MapContainer center={center} zoom={zoom} scrollWheelZoom={false} attributionControl={false} zoomControl={false} dragging={false} doubleClickZoom={false} touchZoom={false} keyboard={false} style={{ height: '100%', width: '100%' }} className="mock-map">
+                <MapTileLayer />
+                <Marker position={center} icon={pinIcons[pinIndex]} />
+              </MapContainer>
+              <span className="absolute top-2 right-2 w-4 h-4 flex items-center justify-center rounded bg-[var(--color-surface-raised)] border border-[var(--color-border)] text-[var(--color-ink-faint)]">
+                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>
+                </svg>
+              </span>
+            </div>
+            <div className="w-1/2 min-w-0 h-full bg-[var(--color-surface-sunken)]">
+              <img src={pano} alt={linkTitle} className="w-full h-full object-cover" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-center gap-1.5 text-[10px] text-[var(--color-ink-muted)]">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 opacity-60">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              <polyline points="15 3 21 3 21 9" />
+              <line x1="10" y1="14" x2="21" y2="3" />
+            </svg>
+            <span className="truncate">{linkTitle}</span>
           </div>
         </div>
       </div>
@@ -347,7 +372,7 @@ export default function Home() {
               index={2}
               icon={<LinkIcon />}
               title="Add Street View links"
-              description="Show the exact frame instead of just trying to describe it."
+              description="Pick the exact Street View frame for each card, so the view is never up for interpretation."
             />
             <Feature
               index={3}

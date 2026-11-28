@@ -8,6 +8,7 @@ import { avatarColorFromUsername } from '../lib/avatar'
 import { useFollows, useSavedCollections } from '../hooks/useSavedCollections'
 import Avatar from '../components/ui/Avatar'
 import AvatarMenu from '../components/ui/AvatarMenu'
+import ConfirmDialog from '../components/ui/ConfirmDialog'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
 import Button from '../components/ui/Button'
 import Modal from '../components/ui/Modal'
@@ -32,6 +33,7 @@ export default function Profile() {
   const [collections, setCollections] = useState([])
   const [showList, setShowList] = useState(null)
   const [followError, setFollowError] = useState(false)
+  const [showUnfollowConfirm, setShowUnfollowConfirm] = useState(false)
   const [saveErrorId, setSaveErrorId] = useState(null)
 
   const { isSaved, saveCollection, unsaveCollection } = useSavedCollections(user?.uid)
@@ -43,6 +45,7 @@ export default function Profile() {
     setProfile(null)
     setCollections([])
     setProfileLoading(true)
+    setShowUnfollowConfirm(false)
     setNotFound(false)
     ;(async () => {
       try {
@@ -84,7 +87,7 @@ export default function Profile() {
     return unsubscribe
   }, [profile?.uid])
 
-  const { followers, following, followersCount, followingCount, isFollowing, follow, unfollow, error: followsError } =
+  const { followers, following, profiles, followersCount, followingCount, isFollowing, follow, unfollow, error: followsError } =
     useFollows(profile?.uid || null, user?.uid || null)
 
   usePageMeta({
@@ -101,17 +104,27 @@ export default function Profile() {
 
   async function handleFollowToggle() {
     setFollowError(false)
+    if (isFollowing) {
+      setShowUnfollowConfirm(true)
+      return
+    }
     try {
-      if (isFollowing) {
-        await unfollow()
-      } else {
-        await follow({
-          myUsername: userProfile?.username,
-          myAvatarColor: userProfile?.avatarColor,
-          targetUsername: profile.username,
-          targetAvatarColor: profile.avatarColor,
-        })
-      }
+      await follow({
+        myUsername: userProfile?.username,
+        myAvatarColor: userProfile?.avatarColor,
+        targetUsername: profile.username,
+        targetAvatarColor: profile.avatarColor,
+      })
+    } catch {
+      setFollowError(true)
+    }
+  }
+
+  async function handleUnfollow() {
+    setFollowError(false)
+    setShowUnfollowConfirm(false)
+    try {
+      await unfollow()
     } catch {
       setFollowError(true)
     }
@@ -161,6 +174,12 @@ export default function Profile() {
               <h1 className="font-serif text-3xl font-semibold tracking-tight text-[var(--color-ink)] truncate">
                 {profile.username}
               </h1>
+              {profile.country && <Flag code={profile.country} size="text-xl" />}
+              {profile.unlimited && (
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-[var(--color-accent)]/40 bg-[var(--color-accent-soft)] text-[10px] font-medium uppercase tracking-wider text-[var(--color-accent)]">
+                  Unlimited
+                </span>
+              )}
               {user && !isViewerOwner && (
                 <Button
                   onClick={handleFollowToggle}
@@ -263,24 +282,39 @@ export default function Profile() {
           </p>
         ) : (
           <div className="space-y-1">
-            {listData.map((u) => (
-              <Link
-                key={u.id}
-                to={`/${u.username}`}
-                onClick={() => setShowList(null)}
-                className="flex items-center gap-3 px-2 py-2 rounded-md hover:bg-[var(--color-border)]/30 transition-colors"
-              >
-                <Avatar
-                  username={u.username}
-                  color={u.avatarColor || avatarColorFromUsername(u.username)}
-                  size={28}
-                />
-                <span className="text-sm text-[var(--color-ink)]">{u.username}</span>
-              </Link>
-            ))}
+            {listData.map((u) => {
+              const current = profiles[u.id]
+              const name = current?.username || u.username
+              const color = current?.avatarColor || u.avatarColor || avatarColorFromUsername(name)
+              return (
+                <Link
+                  key={u.id}
+                  to={`/${name}`}
+                  onClick={() => setShowList(null)}
+                  className="flex items-center gap-3 px-2 py-2 rounded-md hover:bg-[var(--color-border)]/30 transition-colors"
+                >
+                  <Avatar
+                    username={name}
+                    color={color}
+                    size={28}
+                  />
+                  <span className="text-sm text-[var(--color-ink)]">{name}</span>
+                </Link>
+              )
+            })}
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={showUnfollowConfirm}
+        onClose={() => setShowUnfollowConfirm(false)}
+        onConfirm={handleUnfollow}
+        title={'Unfollow ' + profile.username + '?'}
+        message={'You will stop following ' + profile.username + '. They will not be notified.'}
+        confirmLabel="Unfollow"
+        variant="danger"
+      />
     </div>
   )
 }

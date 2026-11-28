@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect } from 'react'
 import { onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { auth } from '../lib/firebase'
 import { getUserProfile } from '../lib/users'
+import { isAdminUser } from '../lib/admin'
 
 const AuthContext = createContext(null)
 
@@ -12,39 +13,71 @@ export function useAuth() {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [userProfile, setUserProfile] = useState(null)
+  const [isAdmin, setIsAdmin] = useState(false)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (u) => {
+    let active = true
+    const unsubscribe = onAuthStateChanged(auth, async (u) => {
       setUser(u)
-      setLoading(false)
+      setLoading(true)
+      if (!u) {
+        if (active) {
+          setUserProfile(null)
+          setIsAdmin(false)
+          setLoading(false)
+        }
+        return
+      }
+      try {
+        const [profile, admin] = await Promise.all([
+          getUserProfile(u.uid),
+          isAdminUser(u.uid),
+        ])
+        if (active) {
+          setUserProfile(profile)
+          setIsAdmin(admin)
+        }
+      } catch {
+        if (active) {
+          setUserProfile(null)
+          setIsAdmin(false)
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
     })
-    return unsubscribe
+    return () => { active = false; unsubscribe() }
   }, [])
 
-  useEffect(() => {
-    if (!user) { setUserProfile(null); return }
-    let active = true
-    getUserProfile(user.uid).then((profile) => {
-      if (active) setUserProfile(profile)
-    })
-    return () => { active = false }
-  }, [user])
-
-  function signup(email, password) {
-    return createUserWithEmailAndPassword(auth, email, password)
+  async function signup(email, password) {
+    const cred = await createUserWithEmailAndPassword(auth, email, password)
+    setUser(cred.user)
+    setUserProfile(null)
+    setIsAdmin(false)
+    setLoading(false)
+    return cred
   }
 
-  function login(email, password) {
-    return signInWithEmailAndPassword(auth, email, password)
+  async function login(email, password) {
+    const cred = await signInWithEmailAndPassword(auth, email, password)
+    const admin = await isAdminUser(cred.user.uid)
+    const profile = admin ? null : await getUserProfile(cred.user.uid)
+    setUser(cred.user)
+    setUserProfile(profile)
+    setIsAdmin(admin)
+    setLoading(false)
+    return { isAdmin: admin }
   }
 
   function logout() {
+    setUser(null)
     setUserProfile(null)
+    setIsAdmin(false)
     return signOut(auth)
   }
 
-  const value = { user, userProfile, setUserProfile, loading, signup, login, logout }
+  const value = { user, userProfile, setUserProfile, isAdmin, loading, signup, login, logout }
 
   return (
     <AuthContext.Provider value={value}>

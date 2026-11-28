@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore'
+import { doc, getDoc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 
 export async function getUserProfile(uid) {
@@ -18,6 +18,31 @@ export async function getUserByUsername(username) {
   const profile = await getUserProfile(uid)
   if (!profile) return null
   return { uid, ...profile }
+}
+
+// Create the whole profile in one batch so signup can't leave a half-made account.
+export async function createProfile(uid, { username, avatarColor, country = null }) {
+  const usernameLower = username.toLowerCase()
+
+  const existing = await getUserUid(usernameLower)
+  if (existing && existing !== uid) {
+    throw new Error('Username is already taken')
+  }
+
+  const batch = writeBatch(db)
+  batch.set(doc(db, 'users', uid), {
+    username,
+    usernameLower,
+    avatarColor,
+    profileVisibility: 'public',
+    country: country || null,
+  })
+  batch.set(doc(db, 'usernames', usernameLower), { uid })
+  await batch.commit()
+}
+
+export async function setCountry(uid, country) {
+  await setDoc(doc(db, 'users', uid), { country: country || null }, { merge: true })
 }
 
 export async function setProfileVisibility(uid, visibility) {

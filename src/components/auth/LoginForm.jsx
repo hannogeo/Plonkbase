@@ -17,8 +17,8 @@ export default function LoginForm() {
     setError('')
     setLoading(true)
     try {
-      await login(email, password)
-      navigate('/dashboard')
+      const result = await login(email, password)
+      navigate(result?.isAdmin ? '/admin' : '/dashboard')
     } catch (err) {
       setError(
         err.code === 'auth/invalid-credential'
