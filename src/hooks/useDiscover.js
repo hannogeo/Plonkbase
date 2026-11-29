@@ -20,17 +20,16 @@ export function useDiscover() {
           usernameUids[d.id] = d.data().uid
         }
 
-        const publicUsers = []
+        const listedUsers = []
         for (const d of usersSnap.docs) {
           const u = { uid: d.id, ...d.data() }
           if (!u.username) continue
-          if (u.profileVisibility === 'private') continue
           if (usernameUids[u.username.toLowerCase()] !== u.uid) continue
-          publicUsers.push(u)
+          listedUsers.push(u)
         }
 
         const settled = await Promise.allSettled(
-          publicUsers.map((u) =>
+          listedUsers.map((u) =>
             getDocs(query(collection(db, 'users', u.uid, 'collections'), where('visibility', '==', 'public')))
           )
         )
@@ -38,7 +37,8 @@ export function useDiscover() {
         const cols = []
         settled.forEach((res, i) => {
           if (res.status !== 'fulfilled') return
-          const owner = publicUsers[i]
+          const owner = listedUsers[i]
+          const ownerPrivate = owner.profileVisibility === 'private'
           for (const d of res.value.docs) {
             const data = d.data()
             if (data.deletedAt) continue
@@ -46,13 +46,14 @@ export function useDiscover() {
               id: d.id,
               ...data,
               ownerUid: owner.uid,
-              ownerUsername: owner.username,
+              ownerUsername: ownerPrivate ? owner.uid : owner.username,
+              ownerPrivate,
             })
           }
         })
 
         if (!active) return
-        setUsers(publicUsers)
+        setUsers(listedUsers.filter((u) => u.profileVisibility !== 'private'))
         setCollections(cols)
         setError(false)
         setLoading(false)

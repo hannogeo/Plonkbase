@@ -17,7 +17,7 @@ function setMeta(attr, key, content) {
 }
 
 function setOgImage() {
-  const image = `${SITE_URL}/og-image.png`
+  const image = `${SITE_URL}/og-image.png?v=2`
   setMeta('property', 'og:image', image)
   setMeta('name', 'twitter:image', image)
   setMeta('property', 'og:image:width', '1200')

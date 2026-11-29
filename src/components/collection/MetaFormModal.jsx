@@ -4,6 +4,7 @@ import Button from '../ui/Button'
 import MapEditor from './MapEditor'
 import StreetViewPane from './StreetViewPane'
 import { resolveStreetViewUrl } from '../../lib/streetview'
+import { hasMapContent } from '../../lib/geo'
 
 const MAX_EXAMPLES = 3
 const MAX_CHARS = 1000
@@ -78,8 +79,8 @@ function MetaForm({ onSubmit, initialText, initialMapData, initialExamples, init
       setError('Description is required')
       return
     }
-    if (!(useMap && mapData)) {
-      setError('A map is required')
+    if (!(useMap && hasMapContent(mapData))) {
+      setError('Add a pin or select an area')
       return
     }
     if (validExamples.length === 0) {
@@ -295,7 +296,7 @@ function MetaForm({ onSubmit, initialText, initialMapData, initialExamples, init
 
       <Button
         type="submit"
-        disabled={loading || !text.trim() || !(useMap && mapData) || validCount === 0}
+        disabled={loading || !text.trim() || !(useMap && hasMapContent(mapData)) || validCount === 0}
         className="w-full"
       >
         {loading ? 'Saving...' : submitLabel || 'Save'}

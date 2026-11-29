@@ -285,7 +285,7 @@ export default function Profile() {
                 <ProfileCollectionCard
                   key={col.id}
                   collection={col}
-                  username={profile.username}
+                  username={profile.profileVisibility === 'private' ? profile.uid : profile.username}
                   canSave={!!user && !isViewerOwner}
                   isSaved={isSaved(profile.uid, col.id)}
                   onToggleSave={async () => {
@@ -296,7 +296,8 @@ export default function Profile() {
                       } else {
                         await saveCollection({
                           ownerUid: profile.uid,
-                          ownerUsername: profile.username,
+                          ownerUsername: profile.profileVisibility === 'private' ? profile.uid : profile.username,
+                          ownerPrivate: profile.profileVisibility === 'private',
                           collectionId: col.id,
                           collection: col,
                         })
@@ -328,6 +329,14 @@ export default function Profile() {
           <div className="space-y-1">
             {listData.map((u) => {
               const current = profiles[u.id]
+              if (current?.profileVisibility === 'private') {
+                return (
+                  <div key={u.id} className="flex items-center gap-3 px-2 py-2 rounded-md">
+                    <Avatar username="" color="" size={28} />
+                    <span className="text-sm text-[var(--color-ink-muted)]">Private profile</span>
+                  </div>
+                )
+              }
               const name = current?.username || u.username
               const color = avatarColorFromUsername(name)
               const photoURL = current?.photoURL || null

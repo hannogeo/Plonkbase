@@ -2,10 +2,13 @@ import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { MapContainer, Marker } from 'react-leaflet'
 import MapTileLayer from './MapTileLayer'
+import AreaOverlay from './AreaOverlay'
 import StreetViewPane from './StreetViewPane'
 import { resolveStreetViewUrl } from '../../lib/streetview'
 import L from 'leaflet'
 import FitBounds from './FitBounds'
+import ConfirmDialog from '../ui/ConfirmDialog'
+import { areaKey, areaLabel } from '../../lib/geo'
 
 const PIN_COLORS = ['#e53935', '#1e88e5', '#43a047']
 
@@ -85,11 +88,14 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
     return () => document.removeEventListener('keydown', handleKey)
   }, [expanded])
 
+  const areas = meta.mapData.areas || []
+
   function renderMap() {
     return (
       <>
         <MapTileLayer />
-        <FitBounds markers={meta.mapData.markers} />
+        <FitBounds markers={meta.mapData.markers} areas={areas} />
+        {areas.length > 0 && <AreaOverlay areas={areas} />}
         {meta.mapData.markers?.map((m, i) => (
           <Marker key={i} position={[m.lat, m.lng]} icon={pinIcons[i]} />
         ))}
@@ -119,6 +125,7 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
                       <MapContainer
                         center={[0, 0]}
                         zoom={2}
+                        fadeAnimation={false}
                         style={{ height: '100%', width: '100%' }}
                         scrollWheelZoom={true}
                         dragging={true}
@@ -156,6 +163,19 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
                     )}
                   </div>
                 )}
+              </div>
+            )}
+
+            {areas.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {areas.map((area) => (
+                  <span
+                    key={areaKey(area)}
+                    className="inline-flex items-center px-1.5 py-0.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-sunken)] text-[10px] font-medium text-[var(--color-ink-muted)]"
+                  >
+                    {areaLabel(area)}
+                  </span>
+                ))}
               </div>
             )}
 
@@ -232,6 +252,7 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
                 <MapContainer
                   center={[0, 0]}
                   zoom={2}
+                  fadeAnimation={false}
                   style={{ height: '100%', width: '100%' }}
                   scrollWheelZoom={true}
                   dragging={true}
@@ -257,6 +278,14 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
         </div>,
         document.body
       )}
+
+      <ConfirmDialog
+        open={showConfirm}
+        onClose={() => setShowConfirm(false)}
+        onConfirm={() => onDelete?.(meta.id)}
+        title="Delete meta?"
+        message="This meta will be removed from the collection."
+      />
     </>
   )
 }

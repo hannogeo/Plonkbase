@@ -8,14 +8,16 @@ const SKILL_LABELS = {
   advanced: 'Advanced',
 }
 
-export default function SavedCollectionCard({ saved, onUnsave, onTogglePin }) {
+export default function SavedCollectionCard({ saved, ownerPrivate = false, onUnsave, onTogglePin }) {
   const region = getRegion(saved.region)
   const skill = saved.skillLevel ? SKILL_LABELS[saved.skillLevel] : null
+  const hideOwner = !!ownerPrivate
+  const ownerSegment = hideOwner ? saved.ownerUid : saved.ownerUsername
 
   return (
     <div className="group card-hover relative bg-[var(--color-surface-raised)] border border-[var(--color-border)] hover:border-[var(--color-border-hover)] rounded-lg p-4 transition-all flex items-center gap-3">
       <Link
-        to={`/${saved.ownerUsername}/${saved.name}`}
+        to={`/${ownerSegment}/${saved.name}`}
         className="absolute inset-0 rounded-lg z-0"
         tabIndex={-1}
       />
@@ -30,13 +32,17 @@ export default function SavedCollectionCard({ saved, onUnsave, onTogglePin }) {
           <span>{saved.metaCount || 0} {saved.metaCount === 1 ? 'meta' : 'metas'}</span>
           <span className="inline-flex items-center gap-0.5 text-[var(--color-ink-faint)]">
             by{' '}
-            <Link
-              to={`/${saved.ownerUsername}`}
-              onClick={(e) => e.stopPropagation()}
-              className="pointer-events-auto text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:underline underline-offset-2 transition-colors"
-            >
-              {saved.ownerUsername}
-            </Link>
+            {hideOwner ? (
+              <span className="text-[var(--color-ink-muted)]">Private profile</span>
+            ) : (
+              <Link
+                to={`/${ownerSegment}`}
+                onClick={(e) => e.stopPropagation()}
+                className="pointer-events-auto text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:underline underline-offset-2 transition-colors"
+              >
+                {saved.ownerUsername}
+              </Link>
+            )}
           </span>
         </p>
         {(skill || region) && (

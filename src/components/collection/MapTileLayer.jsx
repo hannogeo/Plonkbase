@@ -8,6 +8,7 @@ export default function MapTileLayer({ maxZoom = 21 }) {
       attribution='&copy; <a href="https://www.google.com/maps">Google</a>'
       url="https://mt{s}.google.com/vt/lyrs=m&hl=en&x={x}&y={y}&z={z}"
       subdomains="0123"
+      updateWhenZooming={false}
       maxZoom={maxZoom}
     />
   )

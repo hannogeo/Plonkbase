@@ -228,6 +228,7 @@ export default function Discover() {
                           await saveCollection({
                             ownerUid: c.ownerUid,
                             ownerUsername: c.ownerUsername,
+                            ownerPrivate: c.ownerPrivate,
                             collectionId: c.id,
                             collection: c,
                           })
@@ -267,6 +268,7 @@ export default function Discover() {
                           await saveCollection({
                             ownerUid: c.ownerUid,
                             ownerUsername: c.ownerUsername,
+                            ownerPrivate: c.ownerPrivate,
                             collectionId: c.id,
                             collection: c,
                           })
@@ -346,13 +348,17 @@ function DiscoverCollectionCard({ collection, isSaved, canSave, isAdmin, onToggl
           </span>
           <span className="inline-flex items-center gap-0.5 text-[var(--color-ink-faint)]">
             by{' '}
-            <Link
-              to={`/${collection.ownerUsername}`}
-              onClick={(e) => e.stopPropagation()}
-              className="pointer-events-auto text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:underline underline-offset-2 transition-colors"
-            >
-              {collection.ownerUsername}
-            </Link>
+            {collection.ownerPrivate ? (
+              <span className="text-[var(--color-ink-muted)]">Private profile</span>
+            ) : (
+              <Link
+                to={`/${collection.ownerUsername}`}
+                onClick={(e) => e.stopPropagation()}
+                className="pointer-events-auto text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:underline underline-offset-2 transition-colors"
+              >
+                {collection.ownerUsername}
+              </Link>
+            )}
           </span>
         </p>
         {(skill || region) && (

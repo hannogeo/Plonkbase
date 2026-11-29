@@ -12,6 +12,7 @@ import LoadingSpinner from '../components/ui/LoadingSpinner'
 import { ArrowLeft } from '../components/ui/Arrow'
 import { usePageMeta } from '../lib/seo'
 import { getRegion } from '../lib/regions'
+import { areasText } from '../lib/geo'
 import { useSavedCollections } from '../hooks/useSavedCollections'
 import Flag from '../components/ui/Flag'
 
@@ -41,6 +42,7 @@ export default function Collection() {
   const [renameSkillLevel, setRenameSkillLevel] = useState(null)
   const [renameRegion, setRenameRegion] = useState(null)
   const [publicCollection, setPublicCollection] = useState(null)
+  const [ownerPrivate, setOwnerPrivate] = useState(false)
   const [search, setSearch] = useState('')
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -51,7 +53,7 @@ export default function Collection() {
 
   const ownerUsername = userProfile?.username?.toLowerCase()
   const urlUsername = username?.toLowerCase()
-  const isOwnProfile = !!user && !!ownerUsername && urlUsername === ownerUsername
+  const isOwnProfile = !!user && (urlUsername === ownerUsername || username === user.uid)
 
   const ownerMatch = isOwnProfile
     ? (ownerCollections?.find(
@@ -61,15 +63,27 @@ export default function Collection() {
   const collection = ownerMatch || publicCollection
 
   const isViewOnly = !user || (user && !collection)
+  const ownerName = ownerMatch
+    ? userProfile?.username
+    : (collection?.ownerProfile?.username || username)
+  const hideOwner = ownerPrivate && !ownerMatch
+  const ownerLabel = hideOwner ? 'Private profile' : ownerName
 
   const region = collection?.region ? getRegion(collection.region) : null
   usePageMeta({
     title: collection ? `${collection.name} | Meta Collections` : 'Meta Collections',
     description: collection
-      ? `${username}'s ${collection.name} collection - GeoGuessr metas${region ? ` for ${region.name}` : ''}${collection.skillLevel ? ` (${collection.skillLevel})` : ''}.`
+      ? `${hideOwner ? '' : `${ownerName}'s `}${collection.name} collection - GeoGuessr metas${region ? ` for ${region.name}` : ''}${collection.skillLevel ? ` (${collection.skillLevel})` : ''}.`
       : 'View this Meta Collections collection.',
     noindex: isViewOnly && user,
   })
+
+  // A private owner's collection URLs use the UID, never the username.
+  useEffect(() => {
+    if (!user || !userProfile || userProfile.profileVisibility !== 'private') return
+    if (username?.toLowerCase() !== userProfile.username?.toLowerCase()) return
+    navigate(`/${user.uid}/${collectionName}`, { replace: true })
+  }, [user, userProfile, username, collectionName, navigate])
 
   useEffect(() => {
     if (authLoading) return
@@ -126,6 +140,11 @@ export default function Collection() {
       }
       setPublicCollection(result)
       const data = await loadPublicMetas(result.uid, result.collectionId)
+      const ownerIsPrivate = result.ownerProfile?.profileVisibility === 'private'
+      if (ownerIsPrivate && username !== result.uid) {
+        navigate(`/${result.uid}/${collectionName}`, { replace: true })
+      }
+      setOwnerPrivate(ownerIsPrivate)
       setMetas(data)
       setMetasLoading(false)
     } catch {
@@ -154,7 +173,13 @@ export default function Collection() {
     }
     setSaving(true)
     try {
-      await saveCollection({ ownerUid: ownerId, ownerUsername: username, collectionId, collection })
+      await saveCollection({
+        ownerUid: ownerId,
+        ownerUsername: ownerPrivate ? ownerId : ownerName,
+        ownerPrivate,
+        collectionId,
+        collection,
+      })
     } catch {
       setSaveError('Could not save this collection. Please try again.')
     }
@@ -198,7 +223,8 @@ export default function Collection() {
     try {
       await renameCollection(collectionId, renameValue.trim(), renameEmoji, renameVisibility, renameSkillLevel, renameRegion)
       setShowRename(false)
-      navigate(`/${username}/${renameValue.trim()}`, { replace: true })
+      const segment = userProfile?.profileVisibility === 'private' ? user.uid : username
+      navigate(`/${segment}/${renameValue.trim()}`, { replace: true })
     } catch (err) {
       setRenameError(err.message)
     }
@@ -214,8 +240,9 @@ export default function Collection() {
 
   const canEdit = user && !!ownerMatch
 
-  const filteredMetas = search.trim()
-    ? metas.filter((m) => m.text?.toLowerCase().includes(search.trim().toLowerCase()))
+  const searchTerm = search.trim().toLowerCase()
+  const filteredMetas = searchTerm
+    ? metas.filter((m) => m.text?.toLowerCase().includes(searchTerm) || areasText(m.mapData).toLowerCase().includes(searchTerm))
     : metas
 
   return (
@@ -312,9 +339,13 @@ export default function Collection() {
             <p className="text-xs text-[var(--color-ink-muted)]">
               <span className="eyebrow mr-2">Public collection</span>
               by{' '}
-              <Link to={`/${username}`} className="text-[var(--color-ink)] font-medium hover:underline underline-offset-2 transition-colors">
-                {username}
-              </Link>
+              {hideOwner ? (
+                <span className="text-[var(--color-ink-muted)]">Private profile</span>
+              ) : (
+                <Link to={`/${ownerName}`} className="text-[var(--color-ink)] font-medium hover:underline underline-offset-2 transition-colors">
+                  {ownerName}
+                </Link>
+              )}
             </p>
             <div className="flex items-center gap-3 shrink-0">
               {saveError && (
@@ -522,7 +553,7 @@ export default function Collection() {
             </span>
             <div className="min-w-0">
               <p className="font-serif text-lg font-semibold text-[var(--color-ink)] truncate">{collection.name}</p>
-              <p className="text-xs text-[var(--color-ink-faint)] mt-0.5">by {username}</p>
+              <p className="text-xs text-[var(--color-ink-faint)] mt-0.5">by {ownerLabel}</p>
             </div>
           </div>
           <dl className="border border-[var(--color-border)] rounded-md p-4 space-y-3">

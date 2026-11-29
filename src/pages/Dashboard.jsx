@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { useCollections } from '../hooks/useCollections'
 import { Navigate, Link } from 'react-router-dom'
@@ -16,11 +16,13 @@ import Logo from '../components/ui/Logo'
 import AppNav from '../components/ui/AppNav'
 import { usePageMeta } from '../lib/seo'
 import { useSavedCollections } from '../hooks/useSavedCollections'
+import { getUserProfile } from '../lib/users'
 
 export default function Dashboard() {
   const { user, userProfile, loading: authLoading } = useAuth()
   const { collections, loading, createCollection, renameCollection, updateEmoji, togglePin: toggleCollectionPin, softDeleteCollection, maxCollections } = useCollections(user?.uid, { unlimited: !!userProfile?.unlimited })
   const { savedCollections, unsaveCollection, togglePin: toggleSavedPin } = useSavedCollections(user?.uid)
+  const [savedOwnerPrivate, setSavedOwnerPrivate] = useState({})
   const [showCreate, setShowCreate] = useState(false)
   const [editTarget, setEditTarget] = useState(null)
   const [editValue, setEditValue] = useState('')
@@ -32,6 +34,22 @@ export default function Dashboard() {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [unsaveTarget, setUnsaveTarget] = useState(null)
 
+  // Saved docs keep a snapshot, but the owner's visibility may have changed
+  // since. Re-check live so a saved collection can't reveal a private username.
+  useEffect(() => {
+    let active = true
+    const uids = [...new Set(savedCollections.map((s) => s.ownerUid).filter(Boolean))]
+    if (uids.length === 0) return
+    Promise.all(uids.map((uid) =>
+      getUserProfile(uid)
+        .then((profile) => [uid, profile?.profileVisibility === 'private'])
+        .catch(() => [uid, false])
+    )).then((entries) => {
+      if (active) setSavedOwnerPrivate(Object.fromEntries(entries))
+    })
+    return () => { active = false }
+  }, [savedCollections])
+
   usePageMeta({
     title: 'Dashboard | Meta Collections',
     description: 'Manage your GeoGuessr meta collections on your dashboard.',
@@ -40,6 +58,8 @@ export default function Dashboard() {
 
   if (authLoading) return <LoadingSpinner />
   if (!user) return <Navigate to="/login" />
+
+  const ownerSegment = userProfile?.profileVisibility === 'private' ? user.uid : userProfile?.username
 
   function handleEdit(col) {
     setEditTarget(col)
@@ -79,6 +99,8 @@ export default function Dashboard() {
     await unsaveCollection(unsaveTarget.ownerUid, unsaveTarget.collectionId)
     setUnsaveTarget(null)
   }
+
+  const isSavedOwnerPrivate = (saved) => !!saved && (saved.ownerPrivate || savedOwnerPrivate[saved.ownerUid] === 'private')
 
   const totalMetas = collections.reduce((sum, c) => sum + (c.metaCount || 0), 0)
   const pinnedCollections = collections.filter((c) => c.pinned)
@@ -152,7 +174,7 @@ export default function Dashboard() {
                 <CollectionCard
                   key={`pinned-own-${col.id}`}
                   collection={col}
-                  username={userProfile?.username}
+                  username={ownerSegment}
                   onEdit={handleEdit}
                   onDelete={(col) => setDeleteTarget(col)}
                   onUpdateEmoji={updateEmoji}
@@ -163,6 +185,7 @@ export default function Dashboard() {
                 <SavedCollectionCard
                   key={`pinned-saved-${saved.id}`}
                   saved={saved}
+                  ownerPrivate={isSavedOwnerPrivate(saved)}
                   onUnsave={setUnsaveTarget}
                   onTogglePin={toggleSavedPin}
                 />
@@ -189,7 +212,7 @@ export default function Dashboard() {
               <CollectionCard
                 key={col.id}
                 collection={col}
-                username={userProfile?.username}
+                username={ownerSegment}
                 onEdit={handleEdit}
                 onDelete={(col) => setDeleteTarget(col)}
                 onUpdateEmoji={updateEmoji}
@@ -226,6 +249,7 @@ export default function Dashboard() {
                 <SavedCollectionCard
                   key={saved.id}
                   saved={saved}
+                  ownerPrivate={isSavedOwnerPrivate(saved)}
                   onUnsave={setUnsaveTarget}
                   onTogglePin={toggleSavedPin}
                 />
@@ -332,7 +356,7 @@ export default function Dashboard() {
         onClose={() => setUnsaveTarget(null)}
         onConfirm={handleUnsave}
         title="Remove saved collection?"
-        message={`"${unsaveTarget?.name}" by ${unsaveTarget?.ownerUsername} will be removed from your saved collections.`}
+        message={`"${unsaveTarget?.name}" by ${isSavedOwnerPrivate(unsaveTarget) ? 'Private profile' : unsaveTarget?.ownerUsername} will be removed from your saved collections.`}
         confirmLabel="Remove"
       />
     </div>

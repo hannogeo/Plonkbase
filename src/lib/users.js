@@ -20,6 +20,26 @@ export async function getUserByUsername(username) {
   return { uid, ...profile }
 }
 
+// Public collections owned by a private profile use the UID in the URL so the
+// real username never appears in a shareable link.
+export function collectionOwnerSegment(profile) {
+  if (!profile) return null
+  return profile.profileVisibility === 'private' ? profile.uid : profile.username
+}
+
+// Resolves the first URL segment of a collection path: a username, or a UID
+// for collections owned by a private profile.
+export async function getUserByPathSegment(segment) {
+  if (!segment) return null
+  const uid = await getUserUid(segment.toLowerCase())
+  if (uid) {
+    const profile = await getUserProfile(uid)
+    return profile ? { uid, ...profile } : null
+  }
+  const profile = await getUserProfile(segment)
+  return profile ? { uid: segment, ...profile } : null
+}
+
 // Create the whole profile in one batch so signup can't leave a half-made account.
 export async function createProfile(uid, { username, country = null }) {
   const usernameLower = username.toLowerCase()

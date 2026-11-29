@@ -63,11 +63,12 @@ export function useSavedCollections(userId) {
     )
   }
 
-  async function saveCollection({ ownerUid, ownerUsername, collectionId, collection }) {
+  async function saveCollection({ ownerUid, ownerUsername, ownerPrivate = false, collectionId, collection }) {
     const id = savedDocId(ownerUid, collectionId)
     await setDoc(doc(db, 'users', userId, 'savedCollections', id), {
       ownerUid,
       ownerUsername,
+      ownerPrivate: !!ownerPrivate,
       collectionId,
       name: collection.name,
       emoji: collection.emoji || null,

@@ -14,7 +14,7 @@ import {
   getDocs,
 } from 'firebase/firestore'
 import { db } from '../lib/firebase'
-import { getUserUid } from '../lib/users'
+import { getUserByPathSegment } from '../lib/users'
 
 const MAX_COLLECTIONS = 5
 const MAX_METAS = 1000
@@ -235,10 +235,10 @@ export function useCollections(userId, { unlimited = false } = {}) {
 }
 
 export async function resolveCollectionPath(username, collectionName) {
-  const uid = await getUserUid(username.toLowerCase())
-  if (!uid) return null
+  const owner = await getUserByPathSegment(username)
+  if (!owner) return null
 
-  const q = query(collection(db, 'users', uid, 'collections'))
+  const q = query(collection(db, 'users', owner.uid, 'collections'))
   const snap = await getDocs(q)
 
   const match = snap.docs.find((d) => {
@@ -249,7 +249,7 @@ export async function resolveCollectionPath(username, collectionName) {
   })
   if (!match) return null
 
-  return { uid, collectionId: match.id, ...match.data() }
+  return { uid: owner.uid, ownerProfile: owner, collectionId: match.id, ...match.data() }
 }
 
 export async function loadPublicMetas(uid, collectionId) {
