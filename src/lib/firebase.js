@@ -4,8 +4,8 @@ import { getFirestore } from 'firebase/firestore'
 
 const firebaseConfig = {
   apiKey: "AIzaSyCh6rsAWT4EVxvVcZTGYSSeSGdjjP4efGE",
-  authDomain: "meta-collections.firebaseapp.com",
-  projectId: "meta-collections",
+  authDomain: "plonkbase.firebaseapp.com",
+  projectId: "plonkbase",
   messagingSenderId: "944092077181",
   appId: "1:944092077181:web:b26c7780b2287e93c32514",
   measurementId: "G-B1MFG325V1"

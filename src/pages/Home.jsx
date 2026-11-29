@@ -24,7 +24,7 @@ function DashboardMockup() {
       <div className="h-11 border-b border-[var(--color-border)] flex items-center px-5">
         <span className="flex items-center gap-1.5 text-xs font-semibold tracking-tight text-[var(--color-ink)]">
           <Logo size={13} />
-          Meta Collections
+          Plonkbase
         </span>
         <div className="ml-auto w-4 h-4 rounded-full bg-[var(--color-border)]/50" />
       </div>
@@ -241,7 +241,7 @@ export default function Home() {
   const { user, loading: authLoading } = useAuth()
 
   usePageMeta({
-    title: 'Meta Collections - GeoGuessr metas, in one place',
+    title: 'Plonkbase - GeoGuessr metas, in one place',
     description: 'Store your GeoGuessr metas in one place - organize tips and tricks by region and skill level, search them, and reference them while you play.',
   })
 
@@ -254,7 +254,7 @@ export default function Home() {
         <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
           <span className="flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--color-ink)]">
             <Logo />
-            Meta Collections
+            Plonkbase
           </span>
           <div className="flex items-center gap-3">
             <Link to="/login" className="text-sm text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] transition-colors">
@@ -377,7 +377,7 @@ export default function Home() {
         <div className="max-w-5xl mx-auto px-6 py-8 flex flex-wrap items-center justify-between gap-4">
           <span className="flex items-center gap-2 text-xs text-[var(--color-ink-faint)]">
             <Logo size={16} />
-            <span className="font-medium text-[var(--color-ink-muted)]">Meta Collections</span>
+            <span className="font-medium text-[var(--color-ink-muted)]">Plonkbase</span>
           </span>
           <span className="text-xs text-[var(--color-ink-faint)]">
             Made by{' '}
@@ -388,7 +388,7 @@ export default function Home() {
           <span className="text-xs text-[var(--color-ink-faint)]">
             Bugs or ideas? DM <span className="text-[var(--color-ink-muted)]">hannogeo</span> on Discord.
           </span>
-          <a href="https://github.com/hannogeo/meta-collections" target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--color-ink-faint)] hover:text-[var(--color-ink-muted)] transition-colors">
+          <a href="https://github.com/hannogeo/Plonkbase" target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--color-ink-faint)] hover:text-[var(--color-ink-muted)] transition-colors">
             GitHub
           </a>
         </div>

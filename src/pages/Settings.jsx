@@ -47,8 +47,8 @@ export default function Settings() {
   const [showLogout, setShowLogout] = useState(false)
 
   usePageMeta({
-    title: 'Settings | Meta Collections',
-    description: 'Manage your Meta Collections profile, appearance, and account settings.',
+    title: 'Settings | Plonkbase',
+    description: 'Manage your Plonkbase profile, appearance, and account settings.',
     noindex: true,
   })
 
@@ -149,7 +149,7 @@ export default function Settings() {
         <div className="max-w-3xl mx-auto px-6 h-14 flex items-center justify-between">
           <Link to="/dashboard" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--color-ink)]">
             <Logo />
-            Meta Collections
+            Plonkbase
           </Link>
           <div className="flex items-center gap-4">
             <AppNav current="settings" />

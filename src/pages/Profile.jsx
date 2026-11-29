@@ -107,10 +107,10 @@ export default function Profile() {
     useFollows(profile?.uid || null, user?.uid || null)
 
   usePageMeta({
-    title: profile ? `${profile.username} | Meta Collections` : 'Meta Collections',
+    title: profile ? `${profile.username} | Plonkbase` : 'Plonkbase',
     description: profile
       ? `View ${profile.username}'s public GeoGuessr collections${collections.length ? ` - ${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}` : ''}.`
-      : 'View this Meta Collections profile.',
+      : 'View this Plonkbase profile.',
     noindex: false,
   })
 
@@ -153,7 +153,7 @@ export default function Profile() {
         <div className="max-w-3xl mx-auto px-6 h-14 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--color-ink)]">
             <Logo />
-            Meta Collections
+            Plonkbase
           </Link>
           <div className="flex items-center gap-4">
             {user ? (

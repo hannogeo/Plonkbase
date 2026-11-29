@@ -59,8 +59,8 @@ export default function AdminUsers() {
   const [usernameError, setUsernameError] = useState('')
 
   usePageMeta({
-    title: 'Users | Meta Collections',
-    description: 'Manage Meta Collections accounts.',
+    title: 'Users | Plonkbase',
+    description: 'Manage Plonkbase accounts.',
     noindex: true,
   })
 
@@ -236,7 +236,7 @@ export default function AdminUsers() {
         <div className="max-w-3xl mx-auto px-6 h-14 flex items-center justify-between gap-4">
           <Link to="/dashboard" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--color-ink)] shrink-0">
             <Logo />
-            Meta Collections
+            Plonkbase
           </Link>
           <div className="flex items-center gap-4">
             <AppNav current="admin" />

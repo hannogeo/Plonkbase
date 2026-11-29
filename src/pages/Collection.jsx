@@ -70,10 +70,10 @@ export default function Collection() {
 
   const region = collection?.region ? getRegion(collection.region) : null
   usePageMeta({
-    title: collection ? `${collection.name} | Meta Collections` : 'Meta Collections',
+    title: collection ? `${collection.name} | Plonkbase` : 'Plonkbase',
     description: collection
       ? `${hideOwner ? '' : `${ownerName}'s `}${collection.name} collection - GeoGuessr metas${region ? ` for ${region.name}` : ''}${collection.skillLevel ? ` (${collection.skillLevel})` : ''}.`
-      : 'View this Meta Collections collection.',
+      : 'View this Plonkbase collection.',
     noindex: isViewOnly && user,
   })
 

@@ -4,7 +4,7 @@ import { usePageMeta } from '../lib/seo'
 
 export default function NotFound() {
   usePageMeta({
-    title: 'Page not found | Meta Collections',
+    title: 'Page not found | Plonkbase',
     description: 'The page you are looking for does not exist.',
     noindex: true,
   })

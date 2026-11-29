@@ -9,8 +9,8 @@ export default function Signup() {
   const { user, userProfile, loading } = useAuth()
 
   usePageMeta({
-    title: 'Sign up | Meta Collections',
-    description: 'Create a free Meta Collections account and start organizing your GeoGuessr metas.',
+    title: 'Sign up | Plonkbase',
+    description: 'Create a free Plonkbase account and start organizing your GeoGuessr metas.',
   })
 
   if (loading) return <LoadingSpinner />
@@ -21,7 +21,7 @@ export default function Signup() {
       <div className="w-full max-w-sm">
         <div className="mb-10 flex flex-col items-center text-center">
           <Logo size={36} />
-          <h1 className="mt-4 font-serif text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Meta Collections</h1>
+          <h1 className="mt-4 font-serif text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Plonkbase</h1>
           <p className="text-sm text-[var(--color-ink-muted)] mt-1.5">GeoGuessr metas, organized</p>
         </div>
         <div className="bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded-xl p-6">

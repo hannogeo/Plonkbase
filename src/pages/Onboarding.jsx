@@ -27,8 +27,8 @@ export default function Onboarding() {
   const [busy, setBusy] = useState(false)
 
   usePageMeta({
-    title: 'Set up your profile | Meta Collections',
-    description: 'Add a few details to your Meta Collections profile.',
+    title: 'Set up your profile | Plonkbase',
+    description: 'Add a few details to your Plonkbase profile.',
     noindex: true,
   })
 
@@ -80,7 +80,7 @@ export default function Onboarding() {
         <div className="max-w-3xl mx-auto px-6 h-14 flex items-center justify-between">
           <Link to="/dashboard" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--color-ink)]">
             <Logo />
-            Meta Collections
+            Plonkbase
           </Link>
           <AvatarMenu />
         </div>

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
-export const SITE_URL = 'https://meta-collections.vercel.app'
-export const SITE_NAME = 'Meta Collections'
+export const SITE_URL = 'https://plonkbase.vercel.app'
+export const SITE_NAME = 'Plonkbase'
 export const DEFAULT_DESCRIPTION =
   'Store your GeoGuessr metas in one place - organize tips and tricks by region and skill level, search them, and reference them while you play.'
 
@@ -17,7 +17,7 @@ function setMeta(attr, key, content) {
 }
 
 function setOgImage() {
-  const image = `${SITE_URL}/og-image.png?v=2`
+  const image = `${SITE_URL}/og-image.png?v=6`
   setMeta('property', 'og:image', image)
   setMeta('name', 'twitter:image', image)
   setMeta('property', 'og:image:width', '1200')

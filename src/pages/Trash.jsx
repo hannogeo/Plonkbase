@@ -24,8 +24,8 @@ export default function Trash() {
   const [showEmptyTrash, setShowEmptyTrash] = useState(false)
 
   usePageMeta({
-    title: 'Trash | Meta Collections',
-    description: 'Restore or permanently delete collections from your Meta Collections trash.',
+    title: 'Trash | Plonkbase',
+    description: 'Restore or permanently delete collections from your Plonkbase trash.',
     noindex: true,
   })
 

@@ -40,7 +40,7 @@ export default function Discover() {
   const [featureError, setFeatureError] = useState('')
 
   usePageMeta({
-    title: 'Discover | Meta Collections',
+    title: 'Discover | Plonkbase',
     description: 'Discover the most saved GeoGuessr meta collections.',
     noindex: true,
   })
@@ -110,7 +110,7 @@ export default function Discover() {
         <div className="max-w-3xl mx-auto px-6 h-14 flex items-center justify-between">
           <Link to="/dashboard" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--color-ink)]">
             <Logo />
-            Meta Collections
+            Plonkbase
           </Link>
           <div className="flex items-center gap-4">
             {user && <AppNav current="discover" />}
