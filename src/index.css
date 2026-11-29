@@ -189,6 +189,14 @@ input, textarea, select {
   cursor: grab !important;
 }
 
+.editor-map .leaflet-interactive {
+  cursor: pointer;
+}
+
+.collection-map .leaflet-marker-icon.map-pin-remove {
+  cursor: pointer !important;
+}
+
 .mock-map .leaflet-marker-icon {
   cursor: default !important;
 }

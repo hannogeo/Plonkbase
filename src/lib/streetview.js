@@ -35,7 +35,9 @@ export async function resolveStreetViewUrl(shortUrl) {
 
 async function resolveUrl(shortUrl) {
   try {
-    const res = await fetch(`/api/resolve-streetview?url=${encodeURIComponent(shortUrl)}`)
+    const res = await fetch(`/api/resolve-streetview?url=${encodeURIComponent(shortUrl)}`, {
+      signal: AbortSignal.timeout(8000),
+    })
     if (!res.ok) return null
     const data = await res.json()
     const finalUrl = data && data.finalUrl
@@ -43,31 +45,36 @@ async function resolveUrl(shortUrl) {
 
     const embedded = extractEmbeddedThumb(finalUrl)
     const panoid = embedded ? embedded.panoid : extractPanoid(finalUrl)
-    if (!panoid) return null
+    const coords = extractCoords(finalUrl)
+    if (!panoid && !coords) return null
 
     const heading = embedded && embedded.yaw != null ? embedded.yaw : extractHeading(finalUrl)
     const pitch = embedded && embedded.pitch != null ? embedded.pitch : extractPitch(finalUrl)
     const urlFov = findFov(finalUrl)
     const fov = embedded && embedded.fov != null ? embedded.fov : (urlFov ?? 75)
-    const coords = extractCoords(finalUrl)
+    // Some new share links resolve to a coordinate-only Maps URL with no pano
+    // id. Those can still show a nearby Street View frame from the coordinates.
+    const coordsThumbUrl = coords
+      ? buildCoordsThumbUrl({ lat: coords.lat, lng: coords.lng, heading, pitch, fov })
+      : null
     // Google sometimes embeds a thumbnail without thumbfov. In that case the
     // endpoint renders its own wide default, so carry over the shared link's FOV.
-    const thumbUrl = embedded
+    const embeddedThumbUrl = embedded
       ? resizeThumbUrl(embedded.url, 640, embedded.fov == null ? urlFov : null)
-      : buildThumbUrl({ panoid, heading, pitch, fov })
+      : null
+    const panoThumbUrl = panoid ? buildThumbUrl({ panoid, heading, pitch, fov }) : null
+    const thumbUrl = embeddedThumbUrl || panoThumbUrl || coordsThumbUrl
     // Some older share links point at a retired panorama: the pano-id thumbnail
     // comes back as a blank image. A coordinates-based request still finds the
     // nearest live panorama, so keep it as a fallback.
-    const fallbackThumbUrl = coords
-      ? buildCoordsThumbUrl({ lat: coords.lat, lng: coords.lng, heading, pitch, fov })
-      : null
-    const embedUrl = buildEmbedUrl({ panoid, heading, pitch, fov, coords })
+    const fallbackThumbUrl = coordsThumbUrl && coordsThumbUrl !== thumbUrl ? coordsThumbUrl : null
+    const embedUrl = panoid && coords ? buildEmbedUrl({ panoid, heading, pitch, fov, coords }) : null
 
     return {
       thumbUrl,
-      fallbackThumbUrl: fallbackThumbUrl === thumbUrl ? null : fallbackThumbUrl,
+      fallbackThumbUrl,
       embedUrl,
-      panoid,
+      panoid: panoid || null,
       lat: coords ? coords.lat : null,
       lng: coords ? coords.lng : null,
       heading: clamp(numberOr(heading, 0), 0, 360),
@@ -87,9 +94,9 @@ export function extractEmbeddedThumb(url) {
   const match = url.match(/!6s([^!\s"'<>]+)/i)
   if (!match) return null
 
-  // The encoded thumbnail uses %3F for its own query string; a raw ? starts the
-  // wrapping Maps URL's query params and must not be copied into the image URL.
-  const thumbUrl = decode(match[1].split('?')[0])
+  // Google may encode the thumbnail's ? as %3F or leave it raw. Decode first,
+  // then read the query so panoid/yaw/pitch survive either form.
+  const thumbUrl = decode(match[1])
   // Google also serves these from streetviewpixels-pa.clients6.google.com.
   if (!/^https?:\/\/streetviewpixels-pa\.(?:googleapis|clients6\.google)\.com\/v1\/thumbnail/i.test(thumbUrl)) return null
 

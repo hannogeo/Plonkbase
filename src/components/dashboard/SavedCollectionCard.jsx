@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import Flag from '../ui/Flag'
 import { getRegion, WORLD } from '../../lib/regions'
+import { publicMetaCount } from '../../hooks/useCollections'
 
 const SKILL_LABELS = {
   beginner: 'Beginner',
@@ -29,7 +30,7 @@ export default function SavedCollectionCard({ saved, ownerPrivate = false, onUns
           {saved.name}
         </h3>
         <p className="text-xs text-[var(--color-ink-faint)] mt-0.5 tabular-nums flex items-center gap-1.5">
-          <span>{saved.metaCount || 0} {saved.metaCount === 1 ? 'meta' : 'metas'}</span>
+          <span>{publicMetaCount(saved)} {publicMetaCount(saved) === 1 ? 'meta' : 'metas'}</span>
           <span className="inline-flex items-center gap-0.5 text-[var(--color-ink-faint)]">
             by{' '}
             {hideOwner ? (

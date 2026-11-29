@@ -2,7 +2,9 @@ import { useState, useEffect, useCallback } from 'react'
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
+  getDoc,
   onSnapshot,
   query,
   orderBy,
@@ -76,6 +78,7 @@ export function useSavedCollections(userId) {
       skillLevel: collection.skillLevel || null,
       region: collection.region || null,
       metaCount: collection.metaCount || 0,
+      publishedMetaCount: collection.publishedMetaCount ?? collection.metaCount ?? 0,
       savedAt: serverTimestamp(),
     })
     try {
@@ -144,23 +147,56 @@ export function useFollows(profileUid, viewerUid) {
       () => setError(true)
     )
 
-    // Follow docs keep a username/color snapshot, but those go stale after a
-    // rename or color change. Resolve live user docs so both lists agree.
-    const un3 = onSnapshot(collection(db, 'users'), (snap) => {
-      const next = {}
-      for (const d of snap.docs) next[d.id] = d.data()
-      setProfiles(next)
-    }, () => {})
-
     const t = setTimeout(() => setLoading(false), 1)
 
     return () => {
       un1()
       un2()
-      un3()
       clearTimeout(t)
     }
   }, [profileUid])
+
+  // Follow docs keep a username/color snapshot, but those go stale after a
+  // rename. Resolve live users one by one so private profiles stay unreadable.
+  useEffect(() => {
+    const ids = [...new Set([...followers, ...following].map((d) => d.id))]
+    let active = true
+    if (ids.length === 0) {
+      setProfiles({})
+      return
+    }
+    Promise.all(ids.map(async (id) => {
+      try {
+        const snap = await getDoc(doc(db, 'users', id))
+        return [id, snap.exists() ? snap.data() : null]
+      } catch {
+        return [id, null]
+      }
+    })).then((entries) => {
+      if (!active) return
+      const next = {}
+      for (const [id, data] of entries) next[id] = data
+      setProfiles(next)
+    })
+    return () => { active = false }
+  }, [followers, following])
+
+  // Old follow docs stored username snapshots. Strip them on any signed-in
+  // visit so private usernames aren't left in a publicly readable list.
+  useEffect(() => {
+    if (!profileUid || !viewerUid) return
+    ;(async () => {
+      for (const [sub, list] of [['following', following], ['followers', followers]]) {
+        const stale = list.filter((d) => 'username' in d)
+        if (stale.length === 0) continue
+        const batch = writeBatch(db)
+        for (const d of stale) {
+          batch.update(doc(db, 'users', profileUid, sub, d.id), { username: deleteField() })
+        }
+        try { await batch.commit() } catch {}
+      }
+    })()
+  }, [profileUid, viewerUid, followers, following])
 
   useEffect(() => {
     if (!viewerUid) {
@@ -177,15 +213,13 @@ export function useFollows(profileUid, viewerUid) {
 
   const isFollowing = !!profileUid && myFollowing.some((f) => f.id === profileUid)
 
-  const follow = useCallback(async ({ myUsername, targetUsername }) => {
+  const follow = useCallback(async () => {
     if (!profileUid || !viewerUid) return
     const batch = writeBatch(db)
     batch.set(doc(db, 'users', viewerUid, 'following', profileUid), {
-      username: targetUsername || null,
       followedAt: serverTimestamp(),
     })
     batch.set(doc(db, 'users', profileUid, 'followers', viewerUid), {
-      username: myUsername || null,
       followedAt: serverTimestamp(),
     })
     await batch.commit()

@@ -3,7 +3,7 @@ import MapTileLayer from './MapTileLayer'
 import AreaOverlay from './AreaOverlay'
 import FitBounds from './FitBounds'
 import L from 'leaflet'
-import { areaKey, areaLabel, mapDataMode } from '../../lib/geo'
+import { areaKey, mapDataMode } from '../../lib/geo'
 
 const PIN_COLORS = ['#e53935', '#1e88e5', '#43a047', '#8e24aa', '#00897b', '#f4511e', '#3949ab', '#7cb342', '#d81b60', '#6d4c41']
 
@@ -13,7 +13,7 @@ function createPinIcon(color) {
       <path d="M12.5 0C5.6 0 0 5.6 0 12.5C0 22.5 12.5 34 12.5 34S25 22.5 25 12.5C25 5.6 19.4 0 12.5 0Z" fill="${color}"/>
       <circle cx="12.5" cy="12" r="4.5" fill="white"/>
     </svg>`,
-    className: '',
+    className: 'map-pin-remove',
     iconSize: [25, 34],
     iconAnchor: [12.5, 34],
   })
@@ -103,13 +103,13 @@ export default function MapEditor({ value, onChange }) {
         )}
       </div>
 
-      <div className="h-[420px] rounded-md overflow-hidden border border-[var(--color-border)]">
+      <div className="h-[280px] rounded-md overflow-hidden border border-[var(--color-border)]">
         <MapContainer
           center={[0, 0]}
           zoom={2}
           fadeAnimation={false}
           style={{ height: '100%', width: '100%' }}
-          className="z-0 collection-map"
+          className="z-0 collection-map editor-map"
         >
           <MapTileLayer />
           <FitBounds
@@ -119,7 +119,20 @@ export default function MapEditor({ value, onChange }) {
           />
           {mode === 'pins' && <ClickHandler onAddMarker={addMarker} />}
           {mode === 'pins' && markers.map((marker, i) => (
-            <Marker key={i} position={[marker.lat, marker.lng]} icon={pinIcons[i]} />
+            <Marker
+              key={i}
+              position={[marker.lat, marker.lng]}
+              icon={pinIcons[i]}
+              title="Click to remove pin"
+              alt="Pin. Click to remove."
+              riseOnHover
+              eventHandlers={{
+                click: (e) => {
+                  if (e.originalEvent) L.DomEvent.stop(e.originalEvent)
+                  removeMarker(i)
+                },
+              }}
+            />
           ))}
           {mode === 'areas' && (
             <AreaOverlay
@@ -134,9 +147,7 @@ export default function MapEditor({ value, onChange }) {
 
       <p className="text-[11px] text-[var(--color-ink-faint)]">
         {mode === 'pins'
-          ? (markers.length >= MAX_PINS
-              ? `Maximum of ${MAX_PINS} pins reached.`
-              : `Click the map to place a pin. ${MAX_PINS - markers.length} ${MAX_PINS - markers.length === 1 ? 'pin' : 'pins'} left.`)
+          ? `Click the map to place a pin. Click a pin to remove it. ${markers.length >= MAX_PINS ? 'Maximum of ' + MAX_PINS + ' pins reached.' : (MAX_PINS - markers.length) + ' left.'}`
           : level === 'country'
             ? 'Click a country to select it. Click it again to remove it.'
             : 'Click a subdivision to select it. Click it again to remove it. Zoom in to show them.'}
@@ -157,50 +168,6 @@ export default function MapEditor({ value, onChange }) {
         </p>
       )}
 
-
-      {mode === 'pins' && markers.length > 0 && (
-        <div className="space-y-1">
-          {markers.map((marker, i) => (
-            <div key={i} className="flex items-center justify-between text-xs py-1">
-              <span className="flex items-center gap-2 text-[var(--color-ink-muted)] truncate">
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: PIN_COLORS[i] }}
-                />
-                {marker.lat.toFixed(4)}, {marker.lng.toFixed(4)}
-              </span>
-              <button
-                type="button"
-                onClick={() => removeMarker(i)}
-                className="text-[var(--color-ink-faint)] hover:text-[var(--color-danger)] ml-3 cursor-pointer transition-colors"
-              >
-                &times;
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {mode === 'areas' && areas.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {areas.map((area) => (
-            <span
-              key={areaKey(area)}
-              className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-raised)] text-[11px] text-[var(--color-ink-muted)]"
-            >
-              {areaLabel(area)}
-              <button
-                type="button"
-                onClick={() => toggleArea(area)}
-                title="Remove"
-                className="w-4 h-4 flex items-center justify-center rounded text-[var(--color-ink-faint)] hover:text-[var(--color-danger)] cursor-pointer transition-colors"
-              >
-                &times;
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

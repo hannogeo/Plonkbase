@@ -48,7 +48,6 @@ export default function Collection() {
   const [saving, setSaving] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
-  const bottomRef = useRef(null)
   const publicLoadAttempted = useRef(false)
 
   const ownerUsername = userProfile?.username?.toLowerCase()
@@ -140,7 +139,7 @@ export default function Collection() {
       }
       setPublicCollection(result)
       const data = await loadPublicMetas(result.uid, result.collectionId)
-      const ownerIsPrivate = result.ownerProfile?.profileVisibility === 'private'
+      const ownerIsPrivate = result.ownerPrivate === true || result.ownerProfile?.profileVisibility === 'private'
       if (ownerIsPrivate && username !== result.uid) {
         navigate(`/${result.uid}/${collectionName}`, { replace: true })
       }
@@ -186,19 +185,27 @@ export default function Collection() {
     setSaving(false)
   }
 
+  function scrollToMeta(id) {
+    setTimeout(() => {
+      document.querySelector(`[data-meta-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 100)
+  }
+
   async function handleAdd(data) {
-    await addMeta(collectionId, data)
+    const id = await addMeta(collectionId, data)
     const updated = await getMetas(collectionId)
     setMetas(updated)
     setShowAdd(false)
-    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 100)
+    scrollToMeta(id)
   }
 
   async function handleEdit(data) {
-    await updateMeta(collectionId, editingMeta.id, data)
+    const id = editingMeta.id
+    await updateMeta(collectionId, id, data)
     setEditingMeta(null)
     const updated = await getMetas(collectionId)
     setMetas(updated)
+    scrollToMeta(id)
   }
 
   async function handleDelete(metaId) {
@@ -416,7 +423,6 @@ export default function Collection() {
                   No metas match &ldquo;{search.trim()}&rdquo;
                 </p>
               )}
-              <div ref={bottomRef} />
             </div>
           </>
         )}
@@ -446,6 +452,8 @@ export default function Collection() {
             open={showAdd}
             onClose={() => setShowAdd(false)}
             onSubmit={handleAdd}
+            metas={metas}
+            allowDraft={collection.visibility === 'public'}
             title="Add meta"
             submitLabel="Add"
           />
@@ -454,6 +462,10 @@ export default function Collection() {
             open={!!editingMeta}
             onClose={() => setEditingMeta(null)}
             onSubmit={handleEdit}
+            metas={metas}
+            editingId={editingMeta?.id}
+            allowDraft={collection.visibility === 'public'}
+            initialDraft={editingMeta?.draft === true}
             title="Edit meta"
             submitLabel="Save"
             initialText={editingMeta?.text}

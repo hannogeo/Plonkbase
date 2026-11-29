@@ -1,14 +1,42 @@
-import { doc, getDoc, setDoc, writeBatch } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, query, setDoc, where, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 
 export async function getUserProfile(uid) {
-  const snap = await getDoc(doc(db, 'users', uid))
-  return snap.exists() ? snap.data() : null
+  try {
+    const snap = await getDoc(doc(db, 'users', uid))
+    return snap.exists() ? snap.data() : null
+  } catch {
+    return null
+  }
 }
 
 export async function getUserUid(usernameLower) {
-  const snap = await getDoc(doc(db, 'usernames', usernameLower))
-  return snap.exists() ? snap.data().uid : null
+  try {
+    const snap = await getDoc(doc(db, 'usernames', usernameLower))
+    return snap.exists() ? snap.data().uid : null
+  } catch {
+    // Private usernames are unreadable to non-owners. Treat that as a miss so
+    // profile URLs 404 instead of leaking the name.
+    return null
+  }
+}
+
+export async function isUsernameTaken(usernameLower, ownUid) {
+  try {
+    const snap = await getDoc(doc(db, 'usernames', usernameLower))
+    return snap.exists() && snap.data().uid !== ownUid
+  } catch {
+    // A private username lookup is denied to other users, so it is taken.
+    return true
+  }
+}
+
+async function setPublicIndexOwnerPrivate(uid, ownerPrivate) {
+  const snap = await getDocs(query(collection(db, 'publicCollections'), where('ownerUid', '==', uid)))
+  if (snap.empty) return
+  const batch = writeBatch(db)
+  for (const d of snap.docs) batch.update(d.ref, { ownerPrivate: !!ownerPrivate })
+  await batch.commit()
 }
 
 export async function getUserByUsername(username) {
@@ -44,8 +72,7 @@ export async function getUserByPathSegment(segment) {
 export async function createProfile(uid, { username, country = null }) {
   const usernameLower = username.toLowerCase()
 
-  const existing = await getUserUid(usernameLower)
-  if (existing && existing !== uid) {
+  if (await isUsernameTaken(usernameLower, uid)) {
     throw new Error('Username is already taken')
   }
 
@@ -70,13 +97,13 @@ export async function setCountry(uid, country) {
 
 export async function setProfileVisibility(uid, visibility) {
   await setDoc(doc(db, 'users', uid), { profileVisibility: visibility }, { merge: true })
+  await setPublicIndexOwnerPrivate(uid, visibility === 'private')
 }
 
 export async function setUsername(uid, username, oldUsernameLower) {
   const usernameLower = username.toLowerCase()
 
-  const existing = await getUserUid(usernameLower)
-  if (existing && existing !== uid) {
+  if (await isUsernameTaken(usernameLower, uid)) {
     throw new Error('Username is already taken')
   }
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useDiscover } from '../hooks/useDiscover'
+import { publicMetaCount } from '../hooks/useCollections'
 import { useSavedCollections } from '../hooks/useSavedCollections'
 import AppNav from '../components/ui/AppNav'
 import AvatarMenu from '../components/ui/AvatarMenu'
@@ -339,7 +340,7 @@ function DiscoverCollectionCard({ collection, isSaved, canSave, isAdmin, onToggl
           {collection.name}
         </h3>
         <p className="text-xs text-[var(--color-ink-faint)] mt-0.5 tabular-nums flex items-center gap-1.5">
-          <span>{collection.metaCount || 0} {collection.metaCount === 1 ? 'meta' : 'metas'}</span>
+          <span>{publicMetaCount(collection)} {publicMetaCount(collection) === 1 ? 'meta' : 'metas'}</span>
           <span className="inline-flex items-center gap-1">
             <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>

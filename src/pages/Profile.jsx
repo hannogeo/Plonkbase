@@ -7,6 +7,7 @@ import { getUserByUsername } from '../lib/users'
 import { isAdminUser } from '../lib/admin'
 import { avatarColorFromUsername } from '../lib/avatar'
 import { useFollows, useSavedCollections } from '../hooks/useSavedCollections'
+import { publicMetaCount } from '../hooks/useCollections'
 import Avatar from '../components/ui/Avatar'
 import AppNav from '../components/ui/AppNav'
 import AvatarMenu from '../components/ui/AvatarMenu'
@@ -29,7 +30,7 @@ const SKILL_LABELS = {
 
 export default function Profile() {
   const { username } = useParams()
-  const { user, userProfile, loading: authLoading } = useAuth()
+  const { user, loading: authLoading } = useAuth()
 
   const [profile, setProfile] = useState(null)
   const [profileLoading, setProfileLoading] = useState(true)
@@ -124,10 +125,7 @@ export default function Profile() {
       return
     }
     try {
-      await follow({
-        myUsername: userProfile?.username,
-        targetUsername: profile.username,
-      })
+      await follow()
     } catch {
       setFollowError(true)
     }
@@ -286,6 +284,7 @@ export default function Profile() {
                   key={col.id}
                   collection={col}
                   username={profile.profileVisibility === 'private' ? profile.uid : profile.username}
+                  showDrafts={isViewerOwner}
                   canSave={!!user && !isViewerOwner}
                   isSaved={isSaved(profile.uid, col.id)}
                   onToggleSave={async () => {
@@ -400,9 +399,10 @@ function BioText({ text }) {
   })
 }
 
-function ProfileCollectionCard({ collection, username, canSave, isSaved, onToggleSave, saveError }) {
+function ProfileCollectionCard({ collection, username, showDrafts, canSave, isSaved, onToggleSave, saveError }) {
   const region = collection.region ? getRegion(collection.region) : null
   const skill = collection.skillLevel ? SKILL_LABELS[collection.skillLevel] : null
+  const metaCount = showDrafts ? (collection.metaCount || 0) : publicMetaCount(collection)
 
   return (
     <div className="group card-hover relative bg-[var(--color-surface-raised)] border border-[var(--color-border)] hover:border-[var(--color-border-hover)] rounded-lg p-4 transition-all flex items-center gap-3">
@@ -419,7 +419,7 @@ function ProfileCollectionCard({ collection, username, canSave, isSaved, onToggl
           {collection.name}
         </h3>
         <p className="text-xs text-[var(--color-ink-faint)] mt-0.5 tabular-nums flex items-center gap-1.5 flex-wrap">
-          <span>{collection.metaCount || 0} {collection.metaCount === 1 ? 'meta' : 'metas'}</span>
+          <span>{metaCount} {metaCount === 1 ? 'meta' : 'metas'}</span>
           <span className="inline-flex items-center gap-1">
             <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>

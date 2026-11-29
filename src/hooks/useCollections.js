@@ -1,12 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   collection,
   addDoc,
   deleteDoc,
   doc,
+  setDoc,
+  writeBatch,
   onSnapshot,
   query,
   orderBy,
+  where,
   serverTimestamp,
   updateDoc,
   increment,
@@ -14,10 +17,144 @@ import {
   getDocs,
 } from 'firebase/firestore'
 import { db } from '../lib/firebase'
-import { getUserByPathSegment } from '../lib/users'
+import { getUserByPathSegment, getUserProfile } from '../lib/users'
 
 const MAX_COLLECTIONS = 5
 const MAX_METAS = 1000
+const ORDER_STEP = 1024
+const MIN_ORDER_GAP = 0.000001
+const BATCH_SIZE = 450
+
+function isDraft(meta) {
+  return meta?.draft === true
+}
+
+export function publicMetaCount(collection) {
+  if (typeof collection?.publishedMetaCount === 'number') return collection.publishedMetaCount
+  return collection?.metaCount || 0
+}
+
+export function publicCollectionIndexId(ownerUid, collectionId) {
+  return `${ownerUid}_${collectionId}`
+}
+
+async function getUserPrivateFlag(userId) {
+  try {
+    const snap = await getDoc(doc(db, 'users', userId))
+    return snap.exists() && snap.data().profileVisibility === 'private'
+  } catch {
+    return false
+  }
+}
+
+function metaTime(value) {
+  if (!value) return 0
+  if (typeof value.toMillis === 'function') return value.toMillis()
+  if (value instanceof Date) return value.getTime()
+  const n = Number(value)
+  return Number.isFinite(n) ? n : 0
+}
+
+function sortMetas(docs) {
+  return docs
+    .map((doc) => ({ id: doc.id, ...doc.data() }))
+    .sort((a, b) => {
+      const ao = Number.isFinite(a.order) ? a.order : Number.MAX_SAFE_INTEGER
+      const bo = Number.isFinite(b.order) ? b.order : Number.MAX_SAFE_INTEGER
+      if (ao !== bo) return ao - bo
+      return metaTime(a.createdAt) - metaTime(b.createdAt)
+    })
+}
+
+async function loadMetaDocs(userId, collectionId, { publicOnly = false } = {}) {
+  const base = collection(db, 'users', userId, 'collections', collectionId, 'metas')
+  const snapshot = await getDocs(publicOnly ? query(base, where('draft', '==', false)) : base)
+  return sortMetas(snapshot.docs)
+}
+
+async function migrateLegacyDrafts(userId, collectionId, metas) {
+  const legacy = metas.filter((meta) => typeof meta.draft !== 'boolean')
+  if (legacy.length === 0) return metas
+  await commitUpdates(legacy.map((meta) => ({
+    ref: doc(db, 'users', userId, 'collections', collectionId, 'metas', meta.id),
+    data: { draft: false },
+  })))
+  return metas.map((meta) => typeof meta.draft === 'boolean' ? meta : { ...meta, draft: false })
+}
+
+async function migrateMetaState(userId, collectionId) {
+  const colRef = doc(db, 'users', userId, 'collections', collectionId)
+  const [colSnap, rawMetas] = await Promise.all([
+    getDoc(colRef),
+    loadMetaDocs(userId, collectionId),
+  ])
+  const metas = await migrateLegacyDrafts(userId, collectionId, rawMetas)
+  if (colSnap.exists()) {
+    const data = colSnap.data()
+    if (data.draftsMigrated !== true || typeof data.publishedMetaCount !== 'number') {
+      await updateDoc(colRef, {
+        draftsMigrated: true,
+        publishedMetaCount: metas.filter((meta) => !isDraft(meta)).length,
+      })
+    }
+  }
+  return metas
+}
+
+async function ensurePublicCollectionIndex(userId, collection) {
+  const collectionId = collection.id || collection.collectionId
+  if (collection.visibility !== 'public' || collection.deletedAt || !collectionId) return
+  await setDoc(doc(db, 'publicCollections', publicCollectionIndexId(userId, collectionId)), {
+    ownerUid: userId,
+    collectionId,
+    ownerPrivate: await getUserPrivateFlag(userId),
+  }, { merge: true })
+}
+
+async function migrateCollectionState(userId, collection) {
+  const collectionId = collection.id || collection.collectionId
+  await migrateMetaState(userId, collectionId)
+  await ensurePublicCollectionIndex(userId, collection)
+}
+
+async function commitUpdates(updates) {
+  for (let i = 0; i < updates.length; i += BATCH_SIZE) {
+    const batch = writeBatch(db)
+    for (const { ref, data } of updates.slice(i, i + BATCH_SIZE)) {
+      batch.update(ref, data)
+    }
+    await batch.commit()
+  }
+}
+
+async function normalizeOrders(userId, collectionId, metas) {
+  const needsRebalance = metas.some((meta, i) => (
+    !Number.isFinite(meta.order)
+    || (i > 0 && meta.order - metas[i - 1].order < MIN_ORDER_GAP)
+  ))
+  if (!needsRebalance) return metas
+
+  const updates = metas.map((meta, i) => ({
+    ref: doc(db, 'users', userId, 'collections', collectionId, 'metas', meta.id),
+    data: { order: i * ORDER_STEP },
+  }))
+  await commitUpdates(updates)
+  return metas.map((meta, i) => ({ ...meta, order: i * ORDER_STEP }))
+}
+
+function rankForPosition(metas, position) {
+  const found = metas.findIndex((meta) => meta.id === position)
+  const insertAt = position === 'start'
+    ? 0
+    : position === 'end' || !position
+      ? metas.length
+      : found < 0 ? metas.length : found
+  const before = metas[insertAt - 1]
+  const after = metas[insertAt]
+  if (!before) return (after?.order ?? 0) - ORDER_STEP
+  if (!after) return before.order + ORDER_STEP
+  return (before.order + after.order) / 2
+}
 
 // Unlimited status is managed by an admin in users/{uid}.unlimited.
 export function effectiveLimits(unlimited) {
@@ -39,8 +176,10 @@ export function useCollections(userId, { unlimited = false } = {}) {
   const [trashCollections, setTrashCollections] = useState([])
   const [loading, setLoading] = useState(true)
   const [loaded, setLoaded] = useState(false)
+  const migratedRef = useRef(new Set())
 
   useEffect(() => {
+    migratedRef.current.clear()
     if (!userId) {
       setCollections([])
       setTrashCollections([])
@@ -62,10 +201,19 @@ export function useCollections(userId, { unlimited = false } = {}) {
         id: doc.id,
         ...doc.data(),
       }))
-      setCollections(all.filter((c) => !c.deletedAt))
+      const active = all.filter((c) => !c.deletedAt)
+      setCollections(active)
       setTrashCollections(all.filter((c) => c.deletedAt))
       setLoading(false)
       setLoaded(true)
+
+      for (const col of active) {
+        if (migratedRef.current.has(col.id)) continue
+        migratedRef.current.add(col.id)
+        migrateCollectionState(userId, col).catch(() => {
+          migratedRef.current.delete(col.id)
+        })
+      }
     })
 
     return unsubscribe
@@ -95,9 +243,19 @@ export function useCollections(userId, { unlimited = false } = {}) {
       region: region || null,
       createdAt: serverTimestamp(),
       metaCount: 0,
+      publishedMetaCount: 0,
       saveCount: 0,
       deletedAt: null,
+      draftsMigrated: true,
     })
+
+    if (visibility === 'public') {
+      await setDoc(doc(db, 'publicCollections', publicCollectionIndexId(userId, docRef.id)), {
+        ownerUid: userId,
+        collectionId: docRef.id,
+        ownerPrivate: await getUserPrivateFlag(userId),
+      })
+    }
 
     return docRef.id
   }
@@ -115,6 +273,16 @@ export function useCollections(userId, { unlimited = false } = {}) {
     if (emoji !== undefined) updates.emoji = emoji || null
     if (visibility !== undefined) updates.visibility = visibility
     await updateDoc(doc(db, 'users', userId, 'collections', collectionId), updates)
+    const indexRef = doc(db, 'publicCollections', publicCollectionIndexId(userId, collectionId))
+    if (visibility === 'public') {
+      await setDoc(indexRef, {
+        ownerUid: userId,
+        collectionId,
+        ownerPrivate: await getUserPrivateFlag(userId),
+      }, { merge: true })
+    } else {
+      await deleteDoc(indexRef)
+    }
   }
 
   async function updateEmoji(collectionId, emoji) {
@@ -151,6 +319,7 @@ export function useCollections(userId, { unlimited = false } = {}) {
     }
 
     await deleteDoc(doc(db, 'users', userId, 'collections', collectionId))
+    await deleteDoc(doc(db, 'publicCollections', publicCollectionIndexId(userId, collectionId)))
   }
 
   async function emptyTrash() {
@@ -160,55 +329,78 @@ export function useCollections(userId, { unlimited = false } = {}) {
   }
 
   async function getMetas(collectionId) {
-    const q = query(
-      collection(db, 'users', userId, 'collections', collectionId, 'metas'),
-      orderBy('order', 'asc')
-    )
-
-    const snapshot = await getDocs(q)
-    return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
+    return migrateMetaState(userId, collectionId)
   }
 
-  async function addMeta(collectionId, { text, mapData, examples, streetViewIndex }) {
-    const colDoc = await getDoc(doc(db, 'users', userId, 'collections', collectionId))
+  async function addMeta(collectionId, { text, mapData, examples, streetViewIndex, position, draft }) {
+    const colRef = doc(db, 'users', userId, 'collections', collectionId)
+    const colDoc = await getDoc(colRef)
     const colData = colDoc.data()
 
     if (colData.metaCount >= maxMetas) {
       throw new Error(`Maximum of ${maxMetas} metas per collection reached`)
     }
 
-    const metaRef = await addDoc(
-      collection(db, 'users', userId, 'collections', collectionId, 'metas'),
-      {
-        text,
-        mapData: mapData || null,
-        examples: examples || null,
-        streetViewIndex: streetViewIndex ?? 0,
-        createdAt: serverTimestamp(),
-        order: colData.metaCount,
-      }
+    const metas = await normalizeOrders(
+      userId,
+      collectionId,
+      await migrateMetaState(userId, collectionId)
     )
+    const metaRef = doc(collection(db, 'users', userId, 'collections', collectionId, 'metas'))
+    await setDoc(metaRef, {
+      text,
+      mapData: mapData || null,
+      examples: examples || null,
+      streetViewIndex: streetViewIndex ?? 0,
+      createdAt: serverTimestamp(),
+      order: rankForPosition(metas, position),
+      draft: draft === true,
+    })
 
-    await updateDoc(doc(db, 'users', userId, 'collections', collectionId), {
+    await updateDoc(colRef, {
       metaCount: increment(1),
+      ...(draft === true ? {} : { publishedMetaCount: increment(1) }),
     })
 
     return metaRef.id
   }
 
-  async function updateMeta(collectionId, metaId, { text, mapData, examples, streetViewIndex }) {
-    await updateDoc(doc(db, 'users', userId, 'collections', collectionId, 'metas', metaId), {
+  async function updateMeta(collectionId, metaId, { text, mapData, examples, streetViewIndex, position, draft }) {
+    const all = await migrateMetaState(userId, collectionId)
+    const previous = all.find((meta) => meta.id === metaId)
+    const updates = {
       text,
       mapData: mapData || null,
       examples: examples || null,
       streetViewIndex: streetViewIndex ?? 0,
-    })
+    }
+    if (draft !== undefined) updates.draft = draft === true
+    if (position) {
+      const others = await normalizeOrders(
+        userId,
+        collectionId,
+        all.filter((meta) => meta.id !== metaId)
+      )
+      updates.order = rankForPosition(others, position)
+    }
+    await updateDoc(doc(db, 'users', userId, 'collections', collectionId, 'metas', metaId), updates)
+    if (draft !== undefined && isDraft(previous) !== (draft === true)) {
+      await updateDoc(doc(db, 'users', userId, 'collections', collectionId), {
+        publishedMetaCount: increment(isDraft(previous) ? 1 : -1),
+      })
+    }
   }
 
   async function deleteMeta(collectionId, metaId) {
-    await deleteDoc(doc(db, 'users', userId, 'collections', collectionId, 'metas', metaId))
+    await migrateMetaState(userId, collectionId)
+    const metaRef = doc(db, 'users', userId, 'collections', collectionId, 'metas', metaId)
+    const snap = await getDoc(metaRef)
+    await deleteDoc(metaRef)
     await updateDoc(doc(db, 'users', userId, 'collections', collectionId), {
       metaCount: increment(-1),
+      ...(snap.exists() && snap.data().draft !== true
+        ? { publishedMetaCount: increment(-1) }
+        : {}),
     })
   }
 
@@ -235,28 +427,54 @@ export function useCollections(userId, { unlimited = false } = {}) {
 }
 
 export async function resolveCollectionPath(username, collectionName) {
-  const owner = await getUserByPathSegment(username)
-  if (!owner) return null
+  let owner = null
+  try {
+    owner = await getUserByPathSegment(username)
+  } catch {}
 
-  const q = query(collection(db, 'users', owner.uid, 'collections'))
-  const snap = await getDocs(q)
+  const candidates = [...new Set([owner?.uid, username].filter(Boolean))]
+  for (const uid of candidates) {
+    const snap = await getDocs(query(collection(db, 'users', uid, 'collections')))
+    const match = snap.docs.find((d) => {
+      const data = d.data()
+      return data.name.toLowerCase() === collectionName.toLowerCase()
+        && data.visibility === 'public'
+        && !data.deletedAt
+    })
+    if (!match) continue
 
-  const match = snap.docs.find((d) => {
-    const data = d.data()
-    return data.name.toLowerCase() === collectionName.toLowerCase()
-      && data.visibility === 'public'
-      && !data.deletedAt
-  })
-  if (!match) return null
+    let indexData = null
+    try {
+      const indexSnap = await getDoc(doc(db, 'publicCollections', publicCollectionIndexId(uid, match.id)))
+      if (indexSnap.exists()) indexData = indexSnap.data()
+    } catch {}
 
-  return { uid: owner.uid, ownerProfile: owner, collectionId: match.id, ...match.data() }
+    let ownerProfile = owner?.uid === uid ? owner : null
+    if (!ownerProfile) {
+      try {
+        ownerProfile = await getUserProfile(uid)
+      } catch {}
+    }
+    const ownerPrivate = indexData?.ownerPrivate === true
+      || ownerProfile?.profileVisibility === 'private'
+
+    return {
+      uid,
+      ownerProfile,
+      ownerPrivate,
+      collectionId: match.id,
+      ...match.data(),
+    }
+  }
+  return null
 }
 
 export async function loadPublicMetas(uid, collectionId) {
-  const q = query(
-    collection(db, 'users', uid, 'collections', collectionId, 'metas'),
-    orderBy('order', 'asc')
-  )
-  const snapshot = await getDocs(q)
-  return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
+  let migrated = true
+  try {
+    const snap = await getDoc(doc(db, 'users', uid, 'collections', collectionId))
+    migrated = snap.exists() && snap.data().draftsMigrated === true
+  } catch {}
+  const metas = await loadMetaDocs(uid, collectionId, { publicOnly: migrated })
+  return migrated ? metas : metas.filter((meta) => !isDraft(meta))
 }

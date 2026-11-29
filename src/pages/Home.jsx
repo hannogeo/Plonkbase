@@ -78,7 +78,7 @@ function CollectionMockup() {
           number={1}
           text="Estonia uses red chevrons with white arrows."
           center={[58.65, 25.5]}
-          zoom={6}
+          zoom={5}
           area={{ level: 'country', code: 'EE', name: 'Estonia' }}
           pano="/mock-estonia.jpg?v=3"
           linkTitle="Estonia"
@@ -87,7 +87,7 @@ function CollectionMockup() {
           number={2}
           text="The Netherlands has long yellow license plates with a blue strip on the left."
           center={[52.15, 5.3]}
-          zoom={6}
+          zoom={5}
           area={{ level: 'country', code: 'NL', name: 'Netherlands' }}
           pano="/mock-netherlands.jpg?v=4"
           linkTitle="Netherlands"

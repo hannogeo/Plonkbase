@@ -8,7 +8,6 @@ import { resolveStreetViewUrl } from '../../lib/streetview'
 import L from 'leaflet'
 import FitBounds from './FitBounds'
 import ConfirmDialog from '../ui/ConfirmDialog'
-import { areaKey, areaLabel } from '../../lib/geo'
 
 const PIN_COLORS = ['#e53935', '#1e88e5', '#43a047']
 
@@ -50,14 +49,23 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
     : null
   const svUrl = svExample?.url || null
   const [svResolved, setSvResolved] = useState(null)
+  const [svLoading, setSvLoading] = useState(false)
 
   useEffect(() => {
     setSvResolved(null)
+    setSvLoading(Boolean(svUrl))
     if (!svUrl) return
     let cancelled = false
-    resolveStreetViewUrl(svUrl).then((resolved) => {
-      if (!cancelled) setSvResolved(resolved)
-    })
+    resolveStreetViewUrl(svUrl)
+      .then((resolved) => {
+        if (!cancelled) {
+          setSvResolved(resolved)
+          setSvLoading(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSvLoading(false)
+      })
     return () => { cancelled = true }
   }, [svUrl])
 
@@ -105,16 +113,25 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
 
   return (
     <>
-      <div className="group relative bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded-lg p-5">
+      <div data-meta-id={meta.id} className="group relative bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded-lg p-5">
         <div className="flex items-start gap-4">
           <span className="text-xs text-[var(--color-ink-faint)] tabular-nums pt-0.5 shrink-0 w-6 text-right">
             {index}
           </span>
           <div className="flex-1 min-w-0 space-y-3">
-            {meta.text && (
-              <p className="text-sm text-[var(--color-ink)] whitespace-pre-wrap break-words leading-relaxed">
-                {highlight ? highlightText(meta.text, highlight) : meta.text}
-              </p>
+            {(meta.text || meta.draft === true) && (
+              <div className="flex flex-wrap items-start gap-2">
+                {meta.draft === true && (
+                  <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-sunken)] font-mono text-[10px] uppercase tracking-wider text-[var(--color-ink-muted)]">
+                    Draft
+                  </span>
+                )}
+                {meta.text && (
+                  <p className="min-w-0 flex-1 text-sm text-[var(--color-ink)] whitespace-pre-wrap break-words leading-relaxed">
+                    {highlight ? highlightText(meta.text, highlight) : meta.text}
+                  </p>
+                )}
+              </div>
             )}
 
             {meta.mapData && (
@@ -157,7 +174,7 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
                           embedUrl={svResolved?.embedUrl}
                           linkUrl={svUrl}
                           title={svExample.title || 'Street View'}
-                          loading={!svResolved}
+                          loading={svLoading}
                         />
                       </div>
                     )}
@@ -166,18 +183,6 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
               </div>
             )}
 
-            {areas.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {areas.map((area) => (
-                  <span
-                    key={areaKey(area)}
-                    className="inline-flex items-center px-1.5 py-0.5 rounded border border-[var(--color-border)] bg-[var(--color-surface-sunken)] text-[10px] font-medium text-[var(--color-ink-muted)]"
-                  >
-                    {areaLabel(area)}
-                  </span>
-                ))}
-              </div>
-            )}
 
             {meta.examples && meta.examples.length > 0 && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">

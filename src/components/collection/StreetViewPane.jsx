@@ -1,57 +1,86 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+
+const LOAD_TIMEOUT_MS = 6000
+
+// Google sometimes answers with a valid JPEG that is a single flat colour.
+// Sampling a small grid catches that case without trusting HTTP status alone.
+function isBlankImage(image) {
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = 16
+    canvas.height = 12
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) return false
+    context.drawImage(image, 0, 0, canvas.width, canvas.height)
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+    const min = [255, 255, 255]
+    const max = [0, 0, 0]
+    for (let i = 0; i < data.length; i += 4) {
+      for (let channel = 0; channel < 3; channel++) {
+        min[channel] = Math.min(min[channel], data[i + channel])
+        max[channel] = Math.max(max[channel], data[i + channel])
+      }
+    }
+    return max.every((value, channel) => value - min[channel] <= 8)
+  } catch {
+    // Canvas access can be blocked by CORS. The image still rendered, so keep it.
+    return false
+  }
+}
 
 export default function StreetViewPane({ thumbUrl, fallbackThumbUrl, embedUrl, linkUrl, title, loading }) {
-  const [imageFailed, setImageFailed] = useState(false)
   const [currentSrc, setCurrentSrc] = useState(thumbUrl)
+  const [imageStatus, setImageStatus] = useState(thumbUrl ? 'pending' : 'failed')
+  const [triedFallback, setTriedFallback] = useState(false)
   const [iframeLoaded, setIframeLoaded] = useState(false)
+  const [iframeFailed, setIframeFailed] = useState(false)
 
   // The link is resolved after render, so thumbUrl can arrive later.
   useEffect(() => {
     setCurrentSrc(thumbUrl)
-    setImageFailed(false)
+    setTriedFallback(false)
+    setImageStatus(thumbUrl ? 'pending' : 'failed')
   }, [thumbUrl])
 
-  function handleError() {
-    if (fallbackThumbUrl && currentSrc !== fallbackThumbUrl) {
+  const failImage = useCallback(() => {
+    if (fallbackThumbUrl && currentSrc !== fallbackThumbUrl && !triedFallback) {
+      setTriedFallback(true)
       setCurrentSrc(fallbackThumbUrl)
+      setImageStatus('pending')
       return
     }
-    setImageFailed(true)
-  }
+    setImageStatus('failed')
+  }, [fallbackThumbUrl, currentSrc, triedFallback])
 
-  // A retired panorama returns a valid JPEG that is just one flat colour.
-  // Sample the decoded image and switch to the coordinates-based URL in that case.
   function handleLoad(event) {
-    if (!fallbackThumbUrl || currentSrc === fallbackThumbUrl) return
-    try {
-      const canvas = document.createElement('canvas')
-      canvas.width = 8
-      canvas.height = 8
-      const context = canvas.getContext('2d')
-      if (!context) return
-      context.drawImage(event.currentTarget, 0, 0, 8, 8)
-      const { data } = context.getImageData(0, 0, 8, 8)
-      let uniform = true
-      for (let i = 4; i < data.length; i += 4) {
-        if (data[i] !== data[0] || data[i + 1] !== data[1] || data[i + 2] !== data[2]) {
-          uniform = false
-          break
-        }
-      }
-      if (uniform) setCurrentSrc(fallbackThumbUrl)
-    } catch {
-      // Cross-origin canvas access can be blocked; keep the image as-is.
+    if (isBlankImage(event.currentTarget)) {
+      failImage()
+      return
     }
+    setImageStatus('ready')
   }
 
-  if (thumbUrl && !imageFailed) {
+  // A missing onLoad/onError would otherwise leave the spinner up forever.
+  useEffect(() => {
+    if (!currentSrc || imageStatus !== 'pending') return
+    const timer = setTimeout(failImage, LOAD_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [currentSrc, imageStatus, failImage])
+
+  useEffect(() => {
+    if (!embedUrl || iframeLoaded) return
+    const timer = setTimeout(() => setIframeFailed(true), LOAD_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [embedUrl, iframeLoaded])
+
+  if (thumbUrl && imageStatus !== 'failed') {
     const image = (
       <img
         src={currentSrc}
         alt={title || 'Street View'}
         loading="lazy"
         crossOrigin="anonymous"
-        onError={handleError}
+        onError={failImage}
         onLoad={handleLoad}
         className="w-full h-full object-cover"
       />
@@ -69,11 +98,16 @@ export default function StreetViewPane({ thumbUrl, fallbackThumbUrl, embedUrl, l
             {image}
           </a>
         ) : image}
+        {(loading || imageStatus === 'pending') && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center text-xs text-[var(--color-ink-faint)] bg-[var(--color-surface-sunken)]">
+            Loading Street View…
+          </div>
+        )}
       </div>
     )
   }
 
-  if (embedUrl) {
+  if (embedUrl && !iframeFailed) {
     return (
       <div className="relative w-full h-full bg-[var(--color-surface-sunken)]">
         {!iframeLoaded && (
