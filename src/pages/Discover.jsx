@@ -311,6 +311,10 @@ export default function Discover() {
             )}
           </>
         )}
+      <p className="mt-12 border-t border-[var(--color-border)] pt-5 text-xs text-[var(--color-ink-faint)]">
+        Found a bug or have a feature request? DM{' '}
+        <span className="text-[var(--color-ink-muted)]">hannogeo</span> on Discord.
+      </p>
       </main>
     </div>
   )

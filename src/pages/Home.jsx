@@ -385,6 +385,9 @@ export default function Home() {
               hannogeo
             </Link>
           </span>
+          <span className="text-xs text-[var(--color-ink-faint)]">
+            Bugs or ideas? DM <span className="text-[var(--color-ink-muted)]">hannogeo</span> on Discord.
+          </span>
           <a href="https://github.com/hannogeo/meta-collections" target="_blank" rel="noopener noreferrer" className="text-xs text-[var(--color-ink-faint)] hover:text-[var(--color-ink-muted)] transition-colors">
             GitHub
           </a>
