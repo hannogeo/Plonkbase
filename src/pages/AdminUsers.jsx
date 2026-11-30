@@ -233,7 +233,7 @@ export default function AdminUsers() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
-        <div className="max-w-3xl mx-auto px-6 h-14 flex items-center justify-between gap-4">
+        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between gap-4">
           <Link to="/dashboard" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--color-ink)] shrink-0">
             <Logo />
             Plonkbase
@@ -245,7 +245,7 @@ export default function AdminUsers() {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-6 py-10">
+      <main className="max-w-5xl mx-auto px-6 py-10">
         <p className="eyebrow mb-2">Admin</p>
         <h1 className="font-serif text-3xl font-semibold tracking-tight text-[var(--color-ink)]">Users</h1>
         <p className="text-sm text-[var(--color-ink-faint)] mt-2">

@@ -46,7 +46,7 @@ export default function Trash() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
-        <div className="max-w-3xl mx-auto px-6 h-14 flex items-center gap-4">
+        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center gap-4">
           <Link to="/dashboard" className="group/back flex items-center gap-1 text-xs text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] transition-colors">
             <ArrowLeft className="transition-transform group-hover/back:-translate-x-0.5" />
             All
@@ -55,7 +55,7 @@ export default function Trash() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-6 py-10">
+      <main className="max-w-5xl mx-auto px-6 py-10">
         {trashCollections.length === 0 ? (
           <div className="py-20">
             <div className="max-w-sm mx-auto text-center">

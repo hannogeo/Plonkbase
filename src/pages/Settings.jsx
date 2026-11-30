@@ -146,7 +146,7 @@ export default function Settings() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
-        <div className="max-w-3xl mx-auto px-6 h-14 flex items-center justify-between">
+        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
           <Link to="/dashboard" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--color-ink)]">
             <Logo />
             Plonkbase
@@ -158,7 +158,7 @@ export default function Settings() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-6 py-10">
+      <main className="max-w-5xl mx-auto px-6 py-10">
         <p className="eyebrow mb-2">Account</p>
         <h2 className="font-serif text-3xl font-semibold tracking-tight text-[var(--color-ink)] mb-8">
           Settings

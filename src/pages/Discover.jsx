@@ -17,6 +17,8 @@ import { avatarColorFromUsername } from '../lib/avatar'
 import { ArrowLeft, ArrowRight } from '../components/ui/Arrow'
 import { setCollectionFeatured } from '../lib/admin'
 import { usePageMeta } from '../lib/seo'
+import LayoutToggle from '../components/ui/LayoutToggle'
+import { useLayoutPreference } from '../hooks/useLayoutPreference'
 
 const PAGE_SIZE = 10
 const CONTINENT_CODE_SUFFIX = '__continent'
@@ -38,6 +40,7 @@ export default function Discover() {
   const [page, setPage] = useState(1)
   const [featureOverrides, setFeatureOverrides] = useState({})
   const [featureError, setFeatureError] = useState('')
+  const [layout, setLayout] = useLayoutPreference()
 
   usePageMeta({
     title: 'Discover | Plonkbase',
@@ -81,6 +84,7 @@ export default function Discover() {
 
   const isFiltered = !!regionFilter
   const isCollectionsMode = mode === 'collections'
+  const listClasses = layout === 'list' ? 'space-y-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'
   const showUsersPrompt = !isCollectionsMode && !q
   const results = isCollectionsMode ? filteredCollections : filteredUsers
   const paginate = isCollectionsMode ? (q || isFiltered) : true
@@ -107,7 +111,7 @@ export default function Discover() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
-        <div className="max-w-3xl mx-auto px-6 h-14 flex items-center justify-between">
+        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
           <Link to="/dashboard" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--color-ink)]">
             <Logo />
             Plonkbase
@@ -130,11 +134,16 @@ export default function Discover() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-6 py-10">
-        <p className="eyebrow mb-2">Explore</p>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight text-[var(--color-ink)] mb-6">
-          Discover
-        </h1>
+      <main className="max-w-5xl mx-auto px-6 py-10">
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="eyebrow mb-2">Explore</p>
+            <h1 className="font-serif text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
+              Discover
+            </h1>
+          </div>
+          {isCollectionsMode && <LayoutToggle value={layout} onChange={setLayout} />}
+        </div>
 
         <div className="space-y-3 mb-6">
           <div className="flex items-center gap-3">
@@ -213,7 +222,7 @@ export default function Discover() {
                     {featuredCollections.length}
                   </span>
                 </div>
-                <div className="space-y-3">
+                <div className={listClasses}>
                   {featuredCollections.map((c) => (
                     <DiscoverCollectionCard
                       key={`featured-${c.ownerUid}_${c.id}`}
@@ -222,6 +231,7 @@ export default function Discover() {
                       canSave={!!user && c.ownerUid !== user.uid}
                       isAdmin={isAdmin}
                       onToggleFeatured={() => handleToggleFeatured(c)}
+                      layout={layout}
                       onToggleSave={async () => {
                         if (isSaved(c.ownerUid, c.id)) {
                           await unsaveCollection(c.ownerUid, c.id)
@@ -252,7 +262,7 @@ export default function Discover() {
                   : 'People'}
               </span>
             </div>
-            <div className="space-y-3">
+            <div className={listClasses}>
               {isCollectionsMode
                 ? shown.map((c) => (
                     <DiscoverCollectionCard
@@ -262,6 +272,7 @@ export default function Discover() {
                       canSave={!!user && c.ownerUid !== user.uid}
                       isAdmin={isAdmin}
                       onToggleFeatured={() => handleToggleFeatured(c)}
+                      layout={layout}
                       onToggleSave={async () => {
                         if (isSaved(c.ownerUid, c.id)) {
                           await unsaveCollection(c.ownerUid, c.id)
@@ -320,10 +331,70 @@ export default function Discover() {
   )
 }
 
-function DiscoverCollectionCard({ collection, isSaved, canSave, isAdmin, onToggleFeatured, onToggleSave }) {
+function DiscoverCollectionCard({ collection, isSaved, canSave, isAdmin, onToggleFeatured, onToggleSave, layout = 'list' }) {
   const region = collection.region ? getRegion(collection.region) : null
   const skill = collection.skillLevel ? SKILL_LABELS[collection.skillLevel] : null
+  const ownerSegment = collection.ownerPrivate ? collection.ownerUid : collection.ownerUsername
 
+  if (layout === 'cards') {
+    return (
+      <div className="group card-hover relative flex min-h-[140px] items-center gap-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 transition-all hover:border-[var(--color-border-hover)]">
+        <Link to={`/${ownerSegment}/${collection.name}`} className="absolute inset-0 rounded-lg z-0" tabIndex={-1} aria-label={`Open ${collection.name}`} />
+        <Link to={`/${ownerSegment}/${collection.name}`} className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]/60 text-2xl">
+          {collection.emoji || (
+            <svg width="26" height="26" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="text-[var(--color-ink-faint)]">
+              <circle cx="10" cy="10" r="8" strokeDasharray="3 3" />
+            </svg>
+          )}
+        </Link>
+        <div className="pointer-events-none relative z-10 min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="truncate font-serif text-lg font-semibold tracking-tight text-[var(--color-ink)]">{collection.name}</h3>
+              <p className="mt-1 text-xs tabular-nums text-[var(--color-ink-faint)]">{publicMetaCount(collection)} {publicMetaCount(collection) === 1 ? 'meta' : 'metas'} &middot; {collection.saveCount || 0} {collection.saveCount === 1 ? 'save' : 'saves'}</p>
+            </div>
+            <div className="pointer-events-auto relative z-10 flex shrink-0 items-center gap-2">
+              {isAdmin && (
+                <button
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleFeatured() }}
+                  className={`flex h-6 w-6 items-center justify-center rounded opacity-0 transition-all cursor-pointer group-hover:opacity-100 ${collection.featured ? 'text-[var(--color-success)]' : 'text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]'}`}
+                  title={collection.featured ? 'Remove from Curated' : 'Add to Curated'}
+                  aria-label={collection.featured ? 'Remove from Curated' : 'Add to Curated'}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`transition-all ${collection.featured ? 'fill-current' : 'group-hover:fill-current'}`}>
+                    <path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3-6.2 3.3L7 14.2l-5-4.9 6.9-1L12 2z" />
+                  </svg>
+                </button>
+              )}
+              {canSave && (
+                <button
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleSave() }}
+                  className={`rounded-md border px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer ${isSaved ? 'border-[var(--color-border)] bg-[var(--color-border)]/20 text-[var(--color-ink)]' : 'border-[var(--color-border)] text-[var(--color-ink-muted)] hover:border-[var(--color-border-hover)] hover:text-[var(--color-ink)]'}`}
+                  title={isSaved ? 'Remove from saved' : 'Save collection'}
+                >
+                  {isSaved ? 'Saved' : 'Save'}
+                </button>
+              )}
+            </div>
+          </div>
+          <p className="mt-3 text-[11px] text-[var(--color-ink-faint)]">
+            by 
+            {collection.ownerPrivate ? (
+              <span className="text-[var(--color-ink-muted)]">Private profile</span>
+            ) : (
+              <Link to={`/${collection.ownerUsername}`} onClick={(e) => e.stopPropagation()} className="pointer-events-auto text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:underline underline-offset-2 transition-colors">{collection.ownerUsername}</Link>
+            )}
+          </p>
+          {(skill || region) && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {skill && (<span className="inline-flex items-center rounded bg-[var(--color-border)]/40 px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-muted)]">{skill}</span>)}
+              {region && (<span className="inline-flex items-center gap-1 rounded bg-[var(--color-border)]/40 px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-muted)]"><Flag code={region.code} size="text-[11px]" />{region.name}</span>)}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="group card-hover relative flex items-center gap-3 bg-[var(--color-surface-raised)] border border-[var(--color-border)] hover:border-[var(--color-border-hover)] rounded-lg p-4 transition-all">
       <Link

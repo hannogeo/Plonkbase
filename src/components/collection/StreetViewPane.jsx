@@ -60,7 +60,7 @@ export default function StreetViewPane({ thumbUrl, fallbackThumbUrl, embedUrl, l
     setImageStatus('ready')
   }
 
-  // A missing onLoad/onError would otherwise leave the spinner up forever.
+  // A missing onLoad/onError would otherwise leave the pane stuck on the fallback.
   useEffect(() => {
     if (!currentSrc || imageStatus !== 'pending') return
     const timer = setTimeout(failImage, LOAD_TIMEOUT_MS)
@@ -98,11 +98,6 @@ export default function StreetViewPane({ thumbUrl, fallbackThumbUrl, embedUrl, l
             {image}
           </a>
         ) : image}
-        {(loading || imageStatus === 'pending') && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center text-xs text-[var(--color-ink-faint)] bg-[var(--color-surface-sunken)]">
-            Loading Street View…
-          </div>
-        )}
       </div>
     )
   }
@@ -110,11 +105,6 @@ export default function StreetViewPane({ thumbUrl, fallbackThumbUrl, embedUrl, l
   if (embedUrl && !iframeFailed) {
     return (
       <div className="relative w-full h-full bg-[var(--color-surface-sunken)]">
-        {!iframeLoaded && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center text-xs text-[var(--color-ink-faint)] bg-[var(--color-surface-sunken)]">
-            Loading Street View…
-          </div>
-        )}
         <iframe
           src={embedUrl}
           title={title || 'Street View'}
@@ -130,9 +120,11 @@ export default function StreetViewPane({ thumbUrl, fallbackThumbUrl, embedUrl, l
 
   return (
     <div className="w-full h-full flex flex-col items-center justify-center gap-2 px-4 text-center bg-[var(--color-surface-sunken)]">
-      <span className="text-xs text-[var(--color-ink-faint)]">
-        {loading ? 'Loading Street View…' : 'Street View unavailable'}
-      </span>
+      {!loading && (
+        <span className="text-xs text-[var(--color-ink-faint)]">
+          Street View unavailable
+        </span>
+      )}
       {linkUrl && (
         <a
           href={linkUrl}

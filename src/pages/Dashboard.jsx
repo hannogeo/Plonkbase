@@ -17,6 +17,8 @@ import AppNav from '../components/ui/AppNav'
 import { usePageMeta } from '../lib/seo'
 import { useSavedCollections } from '../hooks/useSavedCollections'
 import { getUserProfile } from '../lib/users'
+import LayoutToggle from '../components/ui/LayoutToggle'
+import { useLayoutPreference } from '../hooks/useLayoutPreference'
 
 export default function Dashboard() {
   const { user, userProfile, loading: authLoading } = useAuth()
@@ -33,6 +35,7 @@ export default function Dashboard() {
   const [editError, setEditError] = useState('')
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [unsaveTarget, setUnsaveTarget] = useState(null)
+  const [layout, setLayout] = useLayoutPreference()
 
   // Saved docs keep a snapshot, but the owner's visibility may have changed
   // since. Re-check live so a saved collection can't reveal a private username.
@@ -106,6 +109,7 @@ export default function Dashboard() {
   const pinnedCollections = collections.filter((c) => c.pinned)
   const pinnedSaved = savedCollections.filter((s) => s.pinned)
   const hasPinned = pinnedCollections.length > 0 || pinnedSaved.length > 0
+  const listClasses = layout === 'list' ? 'space-y-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'
 
   const editDisabled = !editValue.trim() || (
     editValue.trim() === editTarget?.name &&
@@ -120,7 +124,7 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
-        <div className="max-w-3xl mx-auto px-6 h-14 flex items-center justify-between">
+        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
           <Link to="/dashboard" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-[var(--color-ink)]">
             <Logo />
             Plonkbase
@@ -132,8 +136,9 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-6 py-10">
-        <div className="mb-10">
+      <main className="max-w-5xl mx-auto px-6 py-10">
+        <div className="mb-10 flex flex-wrap items-start justify-between gap-4">
+          <div>
           <p className="eyebrow mb-2 flex items-center gap-2">
             Workspace
             {userProfile?.unlimited && (
@@ -159,6 +164,8 @@ export default function Dashboard() {
               </Link>
             </p>
           )}
+          </div>
+          <LayoutToggle value={layout} onChange={setLayout} />
         </div>
 
         {hasPinned && !loading && (
@@ -169,7 +176,7 @@ export default function Dashboard() {
                 {pinnedCollections.length + pinnedSaved.length}
               </span>
             </div>
-            <div className="space-y-3">
+            <div className={listClasses}>
               {pinnedCollections.map((col) => (
                 <CollectionCard
                   key={`pinned-own-${col.id}`}
@@ -179,6 +186,7 @@ export default function Dashboard() {
                   onDelete={(col) => setDeleteTarget(col)}
                   onUpdateEmoji={updateEmoji}
                   onTogglePin={toggleCollectionPin}
+                  layout={layout}
                 />
               ))}
               {pinnedSaved.map((saved) => (
@@ -188,6 +196,7 @@ export default function Dashboard() {
                   ownerPrivate={isSavedOwnerPrivate(saved)}
                   onUnsave={setUnsaveTarget}
                   onTogglePin={toggleSavedPin}
+                  layout={layout}
                 />
               ))}
             </div>
@@ -207,7 +216,7 @@ export default function Dashboard() {
             </div>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className={listClasses}>
             {collections.map((col) => (
               <CollectionCard
                 key={col.id}
@@ -217,12 +226,16 @@ export default function Dashboard() {
                 onDelete={(col) => setDeleteTarget(col)}
                 onUpdateEmoji={updateEmoji}
                 onTogglePin={toggleCollectionPin}
+                layout={layout}
               />
             ))}
             {collections.length < maxCollections && (
               <button
                 onClick={() => setShowCreate(true)}
-                className="w-full border border-dashed border-[var(--color-border)] hover:border-[var(--color-border-hover)] rounded-lg p-4 flex items-center gap-3 text-[var(--color-ink-faint)] hover:text-[var(--color-ink-muted)] transition-colors cursor-pointer"
+                className={layout === "list"
+                  ? "w-full border border-dashed border-[var(--color-border)] hover:border-[var(--color-border-hover)] rounded-lg p-4 flex items-center gap-3 text-[var(--color-ink-faint)] hover:text-[var(--color-ink-muted)] transition-colors cursor-pointer"
+                  : "min-h-[140px] border border-dashed border-[var(--color-border)] hover:border-[var(--color-border-hover)] rounded-lg p-4 flex flex-col items-center justify-center gap-2 text-[var(--color-ink-faint)] hover:text-[var(--color-ink-muted)] transition-colors cursor-pointer"
+                }
               >
                 <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="shrink-0">
                   <line x1="10" y1="4" x2="10" y2="16"/>
@@ -244,7 +257,7 @@ export default function Dashboard() {
             <p className="text-sm text-[var(--color-ink-faint)] mt-2 mb-4">
               Public collections you've saved from others.
             </p>
-            <div className="space-y-3">
+            <div className={listClasses}>
               {savedCollections.map((saved) => (
                 <SavedCollectionCard
                   key={saved.id}
@@ -252,6 +265,7 @@ export default function Dashboard() {
                   ownerPrivate={isSavedOwnerPrivate(saved)}
                   onUnsave={setUnsaveTarget}
                   onTogglePin={toggleSavedPin}
+                  layout={layout}
                 />
               ))}
             </div>
