@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import EmojiPicker from './EmojiPicker'
 import Flag from '../ui/Flag'
+import CollectionDescription from '../ui/CollectionDescription'
 import { getRegion, WORLD } from '../../lib/regions'
 
 const SKILL_LABELS = {
@@ -30,7 +31,7 @@ export default function CollectionCard({ collection, username, onEdit, onDelete,
 
   if (layout === "cards") {
     return (
-      <div className="group card-hover relative flex min-h-[140px] items-center gap-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 transition-all hover:border-[var(--color-border-hover)]">
+      <div className={`group card-hover relative flex min-h-[140px] items-center gap-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 transition-all hover:border-[var(--color-border-hover)] ${menuOpen ? 'z-20' : ''}`}>
         <Link to={`/${username}/${collection.name}`} className="absolute inset-0 rounded-lg z-0" tabIndex={-1} />
         <EmojiPicker value={collection.emoji || ""} onChange={(e) => onUpdateEmoji(collection.id, e)}>
           <div className="group/emoji relative z-10 flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]/60 text-2xl transition-colors hover:bg-[var(--color-border)]/40" title="Change icon">
@@ -97,6 +98,7 @@ export default function CollectionCard({ collection, username, onEdit, onDelete,
             </svg>
             {collection.visibility === "public" ? "Public" : "Private"}
           </div>
+          <CollectionDescription description={collection.description} className="mt-1.5" />
           {(skill || region) && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {skill && (<span className="inline-flex items-center rounded bg-[var(--color-border)]/40 px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-muted)]">{skill}</span>)}
@@ -108,7 +110,7 @@ export default function CollectionCard({ collection, username, onEdit, onDelete,
     )
   }
   return (
-    <div className="group card-hover relative bg-[var(--color-surface-raised)] border border-[var(--color-border)] hover:border-[var(--color-border-hover)] rounded-lg p-4 transition-all flex items-center gap-3">
+    <div className={`group card-hover relative bg-[var(--color-surface-raised)] border border-[var(--color-border)] hover:border-[var(--color-border-hover)] rounded-lg p-4 transition-all flex items-center gap-3 ${menuOpen ? 'z-20' : ''}`}>
       <Link
         to={`/${username}/${collection.name}`}
         className="absolute inset-0 rounded-lg z-0"
@@ -164,6 +166,7 @@ export default function CollectionCard({ collection, username, onEdit, onDelete,
             </span>
           )}
         </p>
+        <CollectionDescription description={collection.description} lines={1} className="mt-1" />
         {(skill || region) && (
           <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
             {skill && (

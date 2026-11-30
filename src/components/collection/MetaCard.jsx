@@ -8,6 +8,7 @@ import { resolveStreetViewUrl } from '../../lib/streetview'
 import L from 'leaflet'
 import FitBounds from './FitBounds'
 import ConfirmDialog from '../ui/ConfirmDialog'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 
 const PIN_COLORS = ['#e53935', '#1e88e5', '#43a047']
 
@@ -41,6 +42,7 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const menuRef = useRef(null)
+  const cardRef = useRef(null)
 
   const examples = meta.examples || []
   const savedIndex = Number.isInteger(meta.streetViewIndex) ? meta.streetViewIndex : 0
@@ -50,11 +52,33 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
   const svUrl = svExample?.url || null
   const [svResolved, setSvResolved] = useState(null)
   const [svLoading, setSvLoading] = useState(false)
+  const [svNearViewport, setSvNearViewport] = useState(false)
 
   useEffect(() => {
+    if (!svUrl || svNearViewport) return
+    const el = cardRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setSvNearViewport(true)
+      return
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setSvNearViewport(true)
+        observer.disconnect()
+      }
+    }, { rootMargin: '600px 0px' })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [svUrl, svNearViewport])
+
+  useEffect(() => {
+    if (!svUrl || !svNearViewport) {
+      setSvResolved(null)
+      setSvLoading(false)
+      return
+    }
     setSvResolved(null)
-    setSvLoading(Boolean(svUrl))
-    if (!svUrl) return
+    setSvLoading(true)
     let cancelled = false
     resolveStreetViewUrl(svUrl)
       .then((resolved) => {
@@ -67,7 +91,7 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
         if (!cancelled) setSvLoading(false)
       })
     return () => { cancelled = true }
-  }, [svUrl])
+  }, [svUrl, svNearViewport])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -80,12 +104,7 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
     return () => document.removeEventListener('mousedown', handleClick)
   }, [menuOpen])
 
-  useEffect(() => {
-    if (!expanded) return
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = previousOverflow }
-  }, [expanded])
+  useBodyScrollLock(expanded)
 
   useEffect(() => {
     if (!expanded) return
@@ -113,7 +132,7 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
 
   return (
     <>
-      <div data-meta-id={meta.id} className="group relative bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded-lg p-5">
+      <div ref={cardRef} data-meta-id={meta.id} className="group relative bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded-lg p-5">
         <div className="flex items-start gap-4">
           <span className="text-xs text-[var(--color-ink-faint)] tabular-nums pt-0.5 shrink-0 w-6 text-right">
             {index}
@@ -245,7 +264,7 @@ export default function MetaCard({ meta, index, onEdit, onDelete, highlight }) {
 
       {expanded && createPortal(
         <div
-          className="fixed inset-0 h-dvh z-[9000] bg-black/40 animate-overlay-in"
+          className="fixed inset-0 h-dvh z-[9000] bg-black/40 backdrop-blur-sm animate-overlay-in"
           onClick={() => setExpanded(false)}
         >
           <div className="w-full h-full flex items-center justify-center p-4 sm:p-8">

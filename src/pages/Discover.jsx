@@ -11,6 +11,7 @@ import Logo from '../components/ui/Logo'
 import Button from '../components/ui/Button'
 import LoadingSpinner from '../components/ui/LoadingSpinner'
 import Flag from '../components/ui/Flag'
+import CollectionDescription from '../components/ui/CollectionDescription'
 import DiscoverRegionFilter from '../components/discover/DiscoverRegionFilter'
 import { getRegion, getContinent, WORLD } from '../lib/regions'
 import { avatarColorFromUsername } from '../lib/avatar'
@@ -135,14 +136,11 @@ export default function Discover() {
       </header>
 
       <main className="max-w-5xl mx-auto px-6 py-10">
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="eyebrow mb-2">Explore</p>
-            <h1 className="font-serif text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
-              Discover
-            </h1>
-          </div>
-          {isCollectionsMode && <LayoutToggle value={layout} onChange={setLayout} />}
+        <div className="mb-6">
+          <p className="eyebrow mb-2">Explore</p>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-[var(--color-ink)]">
+            Discover
+          </h1>
         </div>
 
         <div className="space-y-3 mb-6">
@@ -188,8 +186,11 @@ export default function Discover() {
           </div>
 
           {isCollectionsMode && (
-            <div className="max-w-xs">
-              <DiscoverRegionFilter value={regionFilter} onChange={setRegionFilter} />
+            <div className="flex items-end justify-between gap-4">
+              <div className="max-w-xs">
+                <DiscoverRegionFilter value={regionFilter} onChange={setRegionFilter} />
+              </div>
+              <LayoutToggle value={layout} onChange={setLayout} />
             </div>
           )}
         </div>
@@ -385,6 +386,7 @@ function DiscoverCollectionCard({ collection, isSaved, canSave, isAdmin, onToggl
               <Link to={`/${collection.ownerUsername}`} onClick={(e) => e.stopPropagation()} className="pointer-events-auto text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:underline underline-offset-2 transition-colors">{collection.ownerUsername}</Link>
             )}
           </p>
+          <CollectionDescription description={collection.description} className="mt-1.5" />
           {(skill || region) && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {skill && (<span className="inline-flex items-center rounded bg-[var(--color-border)]/40 px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-muted)]">{skill}</span>)}
@@ -437,6 +439,7 @@ function DiscoverCollectionCard({ collection, isSaved, canSave, isAdmin, onToggl
             )}
           </span>
         </p>
+        <CollectionDescription description={collection.description} lines={1} className="mt-1" />
         {(skill || region) && (
           <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
             {skill && (

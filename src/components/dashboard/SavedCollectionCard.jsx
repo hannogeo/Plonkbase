@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import Flag from '../ui/Flag'
+import CollectionDescription from '../ui/CollectionDescription'
 import { getRegion, WORLD } from '../../lib/regions'
 import { publicMetaCount } from '../../hooks/useCollections'
 
@@ -57,6 +58,7 @@ export default function SavedCollectionCard({ saved, ownerPrivate = false, onUns
               <Link to={`/${ownerSegment}`} onClick={(e) => e.stopPropagation()} className="pointer-events-auto text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:underline underline-offset-2 transition-colors">{saved.ownerUsername}</Link>
             )}
           </p>
+          <CollectionDescription description={saved.description} className="mt-1.5" />
           {(skill || region) && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {skill && (<span className="inline-flex items-center rounded bg-[var(--color-border)]/40 px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-muted)]">{skill}</span>)}
@@ -98,6 +100,7 @@ export default function SavedCollectionCard({ saved, ownerPrivate = false, onUns
             )}
           </span>
         </p>
+        <CollectionDescription description={saved.description} lines={1} className="mt-1" />
         {(skill || region) && (
           <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
             {skill && (

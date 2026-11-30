@@ -7,6 +7,7 @@ import { getUserByUsername } from '../lib/users'
 import { isAdminUser } from '../lib/admin'
 import { avatarColorFromUsername } from '../lib/avatar'
 import { useFollows, useSavedCollections } from '../hooks/useSavedCollections'
+import { useLayoutPreference } from '../hooks/useLayoutPreference'
 import { publicMetaCount } from '../hooks/useCollections'
 import Avatar from '../components/ui/Avatar'
 import AppNav from '../components/ui/AppNav'
@@ -16,7 +17,9 @@ import LoadingSpinner from '../components/ui/LoadingSpinner'
 import Button from '../components/ui/Button'
 import Modal from '../components/ui/Modal'
 import Flag from '../components/ui/Flag'
+import CollectionDescription from '../components/ui/CollectionDescription'
 import Logo from '../components/ui/Logo'
+import LayoutToggle from '../components/ui/LayoutToggle'
 import { getRegion } from '../lib/regions'
 import { SOCIAL_PLATFORMS, buildSocialUrl } from '../lib/links'
 import SocialIcon from '../components/ui/SocialIcon'
@@ -31,6 +34,7 @@ const SKILL_LABELS = {
 export default function Profile() {
   const { username } = useParams()
   const { user, loading: authLoading } = useAuth()
+  const [layout, setLayout] = useLayoutPreference()
 
   const [profile, setProfile] = useState(null)
   const [profileLoading, setProfileLoading] = useState(true)
@@ -146,6 +150,8 @@ export default function Profile() {
     : showList === 'following'
       ? following
       : []
+
+  const listClasses = layout === 'list' ? 'space-y-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'
 
   return (
     <div className="min-h-screen">
@@ -268,21 +274,23 @@ export default function Profile() {
         )}
 
         <div className="mt-12">
-          <div className="flex items-end border-b border-[var(--color-border)] pb-2 mb-4">
+          <div className="flex items-end justify-between gap-4 border-b border-[var(--color-border)] pb-2 mb-4">
             <h2 className="font-serif text-xl font-semibold tracking-tight text-[var(--color-ink)]">
               Public collections
             </h2>
+            {collections.length > 0 && <LayoutToggle value={layout} onChange={setLayout} />}
           </div>
           {collections.length === 0 ? (
             <p className="text-sm text-[var(--color-ink-muted)]">
               No public collections yet.
             </p>
           ) : (
-            <div className="space-y-3">
+            <div className={listClasses}>
               {collections.map((col) => (
                 <ProfileCollectionCard
                   key={col.id}
                   collection={col}
+                  layout={layout}
                   username={profile.profileVisibility === 'private' ? profile.uid : profile.username}
                   showDrafts={isViewerOwner}
                   canSave={!!user && !isViewerOwner}
@@ -399,10 +407,70 @@ function BioText({ text }) {
   })
 }
 
-function ProfileCollectionCard({ collection, username, showDrafts, canSave, isSaved, onToggleSave, saveError }) {
+function ProfileCollectionCard({ collection, username, showDrafts, canSave, isSaved, onToggleSave, saveError, layout = 'list' }) {
   const region = collection.region ? getRegion(collection.region) : null
   const skill = collection.skillLevel ? SKILL_LABELS[collection.skillLevel] : null
   const metaCount = showDrafts ? (collection.metaCount || 0) : publicMetaCount(collection)
+
+  if (layout === 'cards') {
+    return (
+      <div className="group card-hover relative flex min-h-[140px] items-center gap-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-raised)] p-4 transition-all hover:border-[var(--color-border-hover)]">
+        <Link to={`/${username}/${collection.name}`} className="absolute inset-0 rounded-lg z-0" tabIndex={-1} />
+        <div className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]/60 text-2xl">
+          {collection.emoji}
+        </div>
+        <div className="pointer-events-none relative z-10 min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="truncate font-serif text-lg font-semibold tracking-tight text-[var(--color-ink)]">{collection.name}</h3>
+              <p className="mt-1 flex items-center gap-1.5 text-xs tabular-nums text-[var(--color-ink-faint)]">
+                <span>{metaCount} {metaCount === 1 ? 'meta' : 'metas'}</span>
+                <span className="inline-flex items-center gap-1">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                  </svg>
+                  {collection.saveCount || 0} {(collection.saveCount || 0) === 1 ? 'save' : 'saves'}
+                </span>
+              </p>
+            </div>
+            {canSave && (
+              <div className="pointer-events-auto relative z-10 shrink-0">
+                <button
+                  onClick={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    onToggleSave()
+                  }}
+                  className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${isSaved
+                    ? 'border-[var(--color-border)] bg-[var(--color-border)]/20 text-[var(--color-ink)] hover:border-[var(--color-border-hover)]'
+                    : 'border-[var(--color-border)] text-[var(--color-ink-muted)] hover:border-[var(--color-border-hover)] hover:text-[var(--color-ink)]'}`}
+                  title={isSaved ? 'Remove from saved' : 'Save collection'}
+                >
+                  {isSaved ? 'Saved' : 'Save'}
+                </button>
+              </div>
+            )}
+          </div>
+          <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-[var(--color-ink-muted)]">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="2" y1="12" x2="22" y2="12" />
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+            </svg>
+            Public
+          </div>
+          <CollectionDescription description={collection.description} className="mt-1.5" />
+          {(skill || region) && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {skill && <span className="inline-flex rounded bg-[var(--color-border)]/40 px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-muted)]">{skill}</span>}
+              {region && <span className="inline-flex items-center gap-1 rounded bg-[var(--color-border)]/40 px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-ink-muted)]"><Flag code={region.code} size="text-[11px]" />{region.name}</span>}
+            </div>
+          )}
+          {canSave && saveError && <p className="mt-2 text-xs text-[var(--color-danger)]">Could not save.</p>}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="group card-hover relative bg-[var(--color-surface-raised)] border border-[var(--color-border)] hover:border-[var(--color-border-hover)] rounded-lg p-4 transition-all flex items-center gap-3">
@@ -427,6 +495,7 @@ function ProfileCollectionCard({ collection, username, showDrafts, canSave, isSa
             {collection.saveCount || 0} {collection.saveCount === 1 ? 'save' : 'saves'}
           </span>
         </p>
+        <CollectionDescription description={collection.description} lines={1} className="mt-1" />
         {(skill || region) && (
           <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
             {skill && (

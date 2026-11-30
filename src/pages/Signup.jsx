@@ -22,7 +22,7 @@ export default function Signup() {
         <div className="mb-10 flex flex-col items-center text-center">
           <Logo size={36} />
           <h1 className="mt-4 font-serif text-2xl font-semibold tracking-tight text-[var(--color-ink)]">Plonkbase</h1>
-          <p className="text-sm text-[var(--color-ink-muted)] mt-1.5">GeoGuessr metas, organized</p>
+          <p className="text-sm text-[var(--color-ink-muted)] mt-1.5">GeoGuessr metas, in one place.</p>
         </div>
         <div className="bg-[var(--color-surface-raised)] border border-[var(--color-border)] rounded-xl p-6">
           <SignupForm />

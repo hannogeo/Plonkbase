@@ -5,7 +5,7 @@ import Button from '../ui/Button'
 import PasswordInput from './PasswordInput'
 
 export default function LoginForm() {
-  const [email, setEmail] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -17,13 +17,15 @@ export default function LoginForm() {
     setError('')
     setLoading(true)
     try {
-      await login(email, password)
+      await login(identifier, password)
       navigate('/dashboard')
     } catch (err) {
       setError(
-        err.code === 'auth/invalid-credential'
-          ? 'Invalid email or password'
-          : 'Failed to log in'
+        err.code === 'login/username-not-set-up'
+          ? 'Username login is not set up for this account yet. Log in with your email once.'
+          : ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(err.code)
+            ? 'Invalid email/username or password'
+            : 'Failed to log in'
       )
     }
     setLoading(false)
@@ -37,12 +39,13 @@ export default function LoginForm() {
         </div>
       )}
       <div>
-        <label htmlFor="login-email" className="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5 uppercase tracking-wider">Email</label>
+        <label htmlFor="login-identifier" className="block text-xs font-medium text-[var(--color-ink-muted)] mb-1.5 uppercase tracking-wider">Email or username</label>
         <input
-          id="login-email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          id="login-identifier"
+          type="text"
+          value={identifier}
+          onChange={(e) => setIdentifier(e.target.value)}
+          autoComplete="username"
           required
           className="w-full px-3 py-2 text-sm bg-transparent border border-[var(--color-border)] rounded-md text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:outline-none focus:border-[var(--color-ink)] transition-colors"
         />

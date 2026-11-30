@@ -137,8 +137,8 @@ export default function AdminUsers() {
   function submitUsername(e) {
     e.preventDefault()
     const trimmed = usernameDraft.trim()
-    if (trimmed.length < 3 || trimmed.length > 20) {
-      setUsernameError('Username must be 3-20 characters')
+    if (trimmed.length < 5 || trimmed.length > 20) {
+      setUsernameError('Username must be 5-20 characters')
       return
     }
     if (!/^[a-zA-Z0-9_-]+$/.test(trimmed)) {
@@ -284,7 +284,16 @@ export default function AdminUsers() {
                               photoURL={u.photoURL}
                               size={28}
                             />
-                            <span className="text-[var(--color-ink)]">{u.username || '(no username)'}</span>
+                            {u.username ? (
+                              <Link
+                                to={`/${u.username}`}
+                                className="text-[var(--color-ink)] hover:underline underline-offset-2 decoration-[var(--color-border)] hover:decoration-[var(--color-ink)] transition-colors"
+                              >
+                                {u.username}
+                              </Link>
+                            ) : (
+                              <span className="text-[var(--color-ink-faint)]">(no username)</span>
+                            )}
                             {region && (
                               <span title={region.name}>
                                 <Flag code={u.country} size="text-sm" />

@@ -6,7 +6,45 @@
 // No API key or billing account is involved in any of these requests.
 
 const cache = new Map()
+const pending = new Map()
 const MAX_CACHE = 100
+const MAX_CONCURRENT = 3
+const RETRY_DELAY_MS = 500
+const waiters = []
+let active = 0
+
+function enqueue(task) {
+  return new Promise((resolve, reject) => {
+    waiters.push({ task, resolve, reject })
+    drain()
+  })
+}
+
+function drain() {
+  while (active < MAX_CONCURRENT && waiters.length > 0) {
+    const job = waiters.shift()
+    active += 1
+    job.task()
+      .then(job.resolve, job.reject)
+      .finally(() => {
+        active -= 1
+        drain()
+      })
+  }
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function resolveWithRetry(shortUrl) {
+  try {
+    return await resolveUrl(shortUrl)
+  } catch {
+    await delay(RETRY_DELAY_MS)
+    return await resolveUrl(shortUrl)
+  }
+}
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value))
@@ -24,13 +62,24 @@ function numberOr(value, fallback) {
 export async function resolveStreetViewUrl(shortUrl) {
   if (!shortUrl) return null
   if (cache.has(shortUrl)) return cache.get(shortUrl)
+  if (pending.has(shortUrl)) return pending.get(shortUrl)
 
-  const pending = resolveUrl(shortUrl).then((result) => {
-    if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value)
-    return result
-  })
-  cache.set(shortUrl, pending)
-  return pending
+  const task = enqueue(() => resolveWithRetry(shortUrl))
+    .then((result) => {
+      // A null here means the link has no usable pano. Transient failures
+      // throw above and are deliberately not cached.
+      if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value)
+      cache.set(shortUrl, result)
+      pending.delete(shortUrl)
+      return result
+    })
+    .catch(() => {
+      pending.delete(shortUrl)
+      return null
+    })
+
+  pending.set(shortUrl, task)
+  return task
 }
 
 async function resolveUrl(shortUrl) {
@@ -38,7 +87,7 @@ async function resolveUrl(shortUrl) {
     const res = await fetch(`/api/resolve-streetview?url=${encodeURIComponent(shortUrl)}`, {
       signal: AbortSignal.timeout(8000),
     })
-    if (!res.ok) return null
+    if (!res.ok) throw new Error(`resolve failed: ${res.status}`)
     const data = await res.json()
     const finalUrl = data && data.finalUrl
     if (!finalUrl) return null
@@ -81,8 +130,8 @@ async function resolveUrl(shortUrl) {
       pitch: clamp(numberOr(pitch, 0), -90, 90),
       fov: clamp(numberOr(fov, 75), 20, 120),
     }
-  } catch {
-    return null
+  } catch (err) {
+    throw new Error('Street View resolve failed', { cause: err })
   }
 }
 

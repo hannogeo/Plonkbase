@@ -10,6 +10,7 @@ export default function CreateCollectionModal({ open, onClose, onCreate, maxReac
   const [visibility, setVisibility] = useState('private')
   const [skillLevel, setSkillLevel] = useState(null)
   const [region, setRegion] = useState(null)
+  const [description, setDescription] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -22,12 +23,13 @@ export default function CreateCollectionModal({ open, onClose, onCreate, maxReac
     setLoading(true)
     setError('')
     try {
-      await onCreate(name.trim(), emoji, visibility, skillLevel, region)
+      await onCreate(name.trim(), emoji, visibility, skillLevel, region, description)
       setName('')
       setEmoji('')
       setVisibility('private')
       setSkillLevel(null)
       setRegion(null)
+      setDescription('')
       onClose()
     } catch (err) {
       setError(err.message)
@@ -41,6 +43,7 @@ export default function CreateCollectionModal({ open, onClose, onCreate, maxReac
     setVisibility('private')
     setSkillLevel(null)
     setRegion(null)
+    setDescription('')
     setError('')
     onClose()
   }
@@ -50,7 +53,7 @@ export default function CreateCollectionModal({ open, onClose, onCreate, maxReac
       {maxReached ? (
         <div>
           <p className="text-sm text-[var(--color-ink-muted)] leading-relaxed mb-4">
-            You've hit the 5 collection limit. Delete one first.
+            You've hit the 10 collection limit. Delete one first.
           </p>
           <Button variant="secondary" onClick={handleClose} className="w-full">Close</Button>
         </div>
@@ -90,6 +93,8 @@ export default function CreateCollectionModal({ open, onClose, onCreate, maxReac
             onSkillLevelChange={setSkillLevel}
             region={region}
             onRegionChange={setRegion}
+            description={description}
+            onDescriptionChange={setDescription}
             required={required}
           />
           <div>

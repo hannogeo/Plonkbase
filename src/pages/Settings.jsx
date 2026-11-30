@@ -12,7 +12,7 @@ import AvatarUploader from '../components/profile/AvatarUploader'
 import BioField from '../components/profile/BioField'
 import CountryField from '../components/profile/CountryField'
 import SocialLinksEditor from '../components/profile/SocialLinksEditor'
-import { setUsername, setProfileVisibility, setCountry, setBio, setLinks } from '../lib/users'
+import { setUsername, setProfileVisibility, setCountry, setBio, setLinks, normalizeVisibility } from '../lib/users'
 import { avatarColorFromUsername } from '../lib/avatar'
 import { cleanLinks } from '../lib/links'
 import { usePageMeta } from '../lib/seo'
@@ -58,7 +58,7 @@ export default function Settings() {
       if (userProfile?.username) {
         setUsernameValue(userProfile.username)
       }
-      setVisibilityValue(userProfile?.profileVisibility || 'public')
+      setVisibilityValue(normalizeVisibility(userProfile?.profileVisibility))
       setCountryValue(userProfile?.country || '')
       setBioValue(userProfile?.bio || '')
       setPhotoURLValue(userProfile?.photoURL || null)
@@ -69,7 +69,7 @@ export default function Settings() {
   const originalUsername = userProfile?.username || ''
   const derivedColor = avatarColorFromUsername(usernameValue.trim() || userProfile?.username || '')
   const profileChanged = usernameValue.trim() !== originalUsername
-    || visibilityValue !== (userProfile?.profileVisibility || 'public')
+    || visibilityValue !== normalizeVisibility(userProfile?.profileVisibility)
     || countryValue !== (userProfile?.country || '')
     || bioValue.trim() !== (userProfile?.bio || '')
     || JSON.stringify(cleanLinks(linksValue)) !== JSON.stringify(cleanLinks(userProfile?.links))
@@ -93,13 +93,15 @@ export default function Settings() {
       setProfileError('Username is required')
       return
     }
-    if (trimmed.length < 3 || trimmed.length > 20) {
-      setProfileError('Username must be 3-20 characters')
-      return
-    }
-    if (!/^[a-zA-Z0-9_-]+$/.test(trimmed)) {
-      setProfileError('Username can only contain letters, numbers, - and _')
-      return
+    if (trimmed !== userProfile?.username) {
+      if (trimmed.length < 5 || trimmed.length > 20) {
+        setProfileError('Username must be 5-20 characters')
+        return
+      }
+      if (!/^[a-zA-Z0-9_-]+$/.test(trimmed)) {
+        setProfileError('Username can only contain letters, numbers, - and _')
+        return
+      }
     }
     const trimmedBio = bioValue.trim()
     if (trimmedBio.length > 200) {
@@ -113,7 +115,7 @@ export default function Settings() {
       if (trimmed !== userProfile?.username) {
         await setUsername(user.uid, trimmed, userProfile?.usernameLower)
       }
-      if (visibilityValue !== (userProfile?.profileVisibility || 'public')) {
+      if (visibilityValue !== userProfile?.profileVisibility) {
         await setProfileVisibility(user.uid, visibilityValue)
       }
       if ((countryValue || null) !== (userProfile?.country || null)) {
@@ -213,8 +215,7 @@ export default function Settings() {
                       value={usernameValue}
                       onChange={(e) => setUsernameValue(e.target.value)}
                       maxLength={20}
-                      placeholder="3-20 characters"
-                      className="w-full px-3 py-2 text-sm bg-transparent border border-[var(--color-border)] rounded-md text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:outline-none focus:border-[var(--color-ink)] transition-colors"
+                                  className="w-full px-3 py-2 text-sm bg-transparent border border-[var(--color-border)] rounded-md text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:outline-none focus:border-[var(--color-ink)] transition-colors"
                     />
                   </div>
                 </section>

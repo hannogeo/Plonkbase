@@ -1,16 +1,5 @@
 const options = [
   {
-    value: 'cards',
-    label: 'Cards',
-    icon: (
-      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-        <rect x="2" y="2" width="5" height="5" rx="0.75" />
-        <rect x="9" y="2" width="5" height="5" rx="0.75" />
-        <rect x="2" y="9" width="5" height="5" rx="0.75" />
-        <rect x="9" y="9" width="5" height="5" rx="0.75" />
-      </svg>
-    ),
-  },  {
     value: 'list',
     label: 'List',
     icon: (
@@ -24,7 +13,18 @@ const options = [
       </svg>
     ),
   },
-
+  {
+    value: 'cards',
+    label: 'Cards',
+    icon: (
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+        <rect x="2" y="2" width="5" height="5" rx="0.75" />
+        <rect x="9" y="2" width="5" height="5" rx="0.75" />
+        <rect x="2" y="9" width="5" height="5" rx="0.75" />
+        <rect x="9" y="9" width="5" height="5" rx="0.75" />
+      </svg>
+    ),
+  },
 ]
 
 export default function LayoutToggle({ value, onChange }) {

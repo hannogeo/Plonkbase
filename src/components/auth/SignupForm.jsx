@@ -22,8 +22,8 @@ export default function SignupForm() {
     if (!trimmedUsername) {
       return setError('Username is required')
     }
-    if (trimmedUsername.length < 3 || trimmedUsername.length > 20) {
-      return setError('Username must be 3-20 characters')
+    if (trimmedUsername.length < 5 || trimmedUsername.length > 20) {
+      return setError('Username must be 5-20 characters')
     }
     if (!/^[a-zA-Z0-9_-]+$/.test(trimmedUsername)) {
       return setError('Username can only contain letters, numbers, - and _')
@@ -31,8 +31,14 @@ export default function SignupForm() {
     if (password !== confirmPassword) {
       return setError('Passwords do not match')
     }
-    if (password.length < 6) {
-      return setError('Password must be at least 6 characters')
+    if (password.length < 8) {
+      return setError('Password must be at least 8 characters')
+    }
+    if (!/[A-Z]/.test(password)) {
+      return setError('Password must include an uppercase letter')
+    }
+    if (!/[0-9]/.test(password)) {
+      return setError('Password must include a number')
     }
 
     setLoading(true)
@@ -80,7 +86,6 @@ export default function SignupForm() {
           onChange={(e) => setUsernameValue(e.target.value)}
           required
           maxLength={20}
-          placeholder="3-20 characters"
           className="w-full px-3 py-2 text-sm bg-transparent border border-[var(--color-border)] rounded-md text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:outline-none focus:border-[var(--color-ink)] transition-colors"
         />
       </div>

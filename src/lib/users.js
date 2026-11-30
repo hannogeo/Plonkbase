@@ -31,12 +31,26 @@ export async function isUsernameTaken(usernameLower, ownUid) {
   }
 }
 
-async function setPublicIndexOwnerPrivate(uid, ownerPrivate) {
+export function normalizeVisibility(value) {
+  return value === 'private' ? 'private' : 'public'
+}
+
+async function syncPublicIndexOwnerPrivate(uid, ownerPrivate) {
   const snap = await getDocs(query(collection(db, 'publicCollections'), where('ownerUid', '==', uid)))
   if (snap.empty) return
   const batch = writeBatch(db)
   for (const d of snap.docs) batch.update(d.ref, { ownerPrivate: !!ownerPrivate })
   await batch.commit()
+}
+
+export async function ensureProfileVisibility(uid) {
+  const profile = await getUserProfile(uid)
+  if (!profile) return null
+  const visibility = normalizeVisibility(profile.profileVisibility)
+  if (profile.profileVisibility === visibility) return profile
+  await setDoc(doc(db, 'users', uid), { profileVisibility: visibility }, { merge: true })
+  await syncPublicIndexOwnerPrivate(uid, visibility === 'private')
+  return { ...profile, profileVisibility: visibility }
 }
 
 export async function getUserByUsername(username) {
@@ -52,7 +66,7 @@ export async function getUserByUsername(username) {
 // real username never appears in a shareable link.
 export function collectionOwnerSegment(profile) {
   if (!profile) return null
-  return profile.profileVisibility === 'private' ? profile.uid : profile.username
+  return normalizeVisibility(profile.profileVisibility) === 'private' ? profile.uid : profile.username
 }
 
 // Resolves the first URL segment of a collection path: a username, or a UID
@@ -96,8 +110,9 @@ export async function setCountry(uid, country) {
 }
 
 export async function setProfileVisibility(uid, visibility) {
-  await setDoc(doc(db, 'users', uid), { profileVisibility: visibility }, { merge: true })
-  await setPublicIndexOwnerPrivate(uid, visibility === 'private')
+  const normalized = normalizeVisibility(visibility)
+  await setDoc(doc(db, 'users', uid), { profileVisibility: normalized }, { merge: true })
+  await syncPublicIndexOwnerPrivate(uid, normalized === 'private')
 }
 
 export async function setUsername(uid, username, oldUsernameLower) {
@@ -114,6 +129,22 @@ export async function setUsername(uid, username, oldUsernameLower) {
   batch.set(doc(db, 'users', uid), { username, usernameLower }, { merge: true })
   batch.set(doc(db, 'usernames', usernameLower), { uid })
   await batch.commit()
+
+  // Keep the login pointer in sync, but don't fail a rename if the newer rules
+  // haven't been pasted into the console yet.
+  try {
+    const loginBatch = writeBatch(db)
+    if (oldUsernameLower && oldUsernameLower !== usernameLower) {
+      loginBatch.delete(doc(db, 'loginUsernames', oldUsernameLower))
+    }
+    loginBatch.set(doc(db, 'loginUsernames', usernameLower), { uid })
+    await loginBatch.commit()
+  } catch (err) {
+    console.warn('Username login pointer could not be updated', err)
+  }
+
+  const profile = await getUserProfile(uid)
+  await syncPublicIndexOwnerPrivate(uid, normalizeVisibility(profile?.profileVisibility) === 'private')
 }
 
 export async function setPhotoURL(uid, url) {

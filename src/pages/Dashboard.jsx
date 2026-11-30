@@ -32,6 +32,7 @@ export default function Dashboard() {
   const [editVisibility, setEditVisibility] = useState('private')
   const [editSkillLevel, setEditSkillLevel] = useState(null)
   const [editRegion, setEditRegion] = useState(null)
+  const [editDescription, setEditDescription] = useState('')
   const [editError, setEditError] = useState('')
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [unsaveTarget, setUnsaveTarget] = useState(null)
@@ -71,6 +72,7 @@ export default function Dashboard() {
     setEditVisibility(col.visibility || 'private')
     setEditSkillLevel(col.skillLevel || null)
     setEditRegion(col.region || null)
+    setEditDescription(col.description || '')
     setEditError('')
   }
 
@@ -78,13 +80,14 @@ export default function Dashboard() {
     e.preventDefault()
     if (!editValue.trim() || !editTarget) return
     try {
-      await renameCollection(editTarget.id, editValue.trim(), editEmoji, editVisibility, editSkillLevel, editRegion)
+      await renameCollection(editTarget.id, editValue.trim(), editEmoji, editVisibility, editSkillLevel, editRegion, editDescription)
       setEditTarget(null)
       setEditValue('')
       setEditEmoji('')
       setEditVisibility('private')
       setEditSkillLevel(null)
       setEditRegion(null)
+      setEditDescription('')
       setEditError('')
     } catch (err) {
       setEditError(err.message)
@@ -116,7 +119,8 @@ export default function Dashboard() {
     editEmoji === (editTarget?.emoji || '') &&
     editVisibility === (editTarget?.visibility || 'private') &&
     editSkillLevel === (editTarget?.skillLevel || null) &&
-    editRegion === (editTarget?.region || null)
+    editRegion === (editTarget?.region || null) &&
+    editDescription === (editTarget?.description || '')
   ) || (
     editVisibility === 'public' && (!editSkillLevel || !editRegion)
   )
@@ -305,6 +309,8 @@ export default function Dashboard() {
             onSkillLevelChange={setEditSkillLevel}
             region={editRegion}
             onRegionChange={setEditRegion}
+            description={editDescription}
+            onDescriptionChange={setEditDescription}
             required={editVisibility === 'public'}
           />
           <div>

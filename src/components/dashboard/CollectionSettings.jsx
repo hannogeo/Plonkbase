@@ -1,4 +1,6 @@
+import { useId } from 'react'
 import RegionSelect from './RegionSelect'
+import { MAX_DESCRIPTION } from '../../hooks/useCollections'
 
 const SKILL_LEVELS = [
   { value: 'beginner', label: 'Beginner' },
@@ -6,7 +8,9 @@ const SKILL_LEVELS = [
   { value: 'advanced', label: 'Advanced' },
 ]
 
-export default function CollectionSettings({ skillLevel, onSkillLevelChange, region, onRegionChange, required }) {
+export default function CollectionSettings({ skillLevel, onSkillLevelChange, region, onRegionChange, description = '', onDescriptionChange, required }) {
+  const descriptionId = useId()
+
   return (
     <div className="border border-[var(--color-border)] rounded-md p-4 space-y-4">
       <div className="flex items-center justify-between">
@@ -47,6 +51,26 @@ export default function CollectionSettings({ skillLevel, onSkillLevelChange, reg
           Region
         </label>
         <RegionSelect value={region} onChange={onRegionChange} clearable={!required} />
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between mb-1.5">
+          <label htmlFor={descriptionId} className="text-xs font-medium text-[var(--color-ink-muted)]">
+            Description
+          </label>
+          <span className="text-[10px] tabular-nums text-[var(--color-ink-faint)]">
+            {description.length}/{MAX_DESCRIPTION}
+          </span>
+        </div>
+        <textarea
+          id={descriptionId}
+          value={description}
+          onChange={(e) => onDescriptionChange(e.target.value)}
+          maxLength={MAX_DESCRIPTION}
+          rows={3}
+          className="w-full px-3 py-2 text-sm bg-transparent border border-[var(--color-border)] rounded-md text-[var(--color-ink)] placeholder:text-[var(--color-ink-faint)] focus:outline-none focus:border-[var(--color-ink)] transition-colors resize-y"
+          placeholder="What should people know about this collection?"
+        />
       </div>
 
       {required && (

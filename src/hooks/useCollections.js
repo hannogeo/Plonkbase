@@ -17,10 +17,11 @@ import {
   getDocs,
 } from 'firebase/firestore'
 import { db } from '../lib/firebase'
-import { getUserByPathSegment, getUserProfile } from '../lib/users'
+import { getUserByPathSegment, getUserProfile, normalizeVisibility } from '../lib/users'
 
-const MAX_COLLECTIONS = 5
+const MAX_COLLECTIONS = 10
 const MAX_METAS = 1000
+export const MAX_DESCRIPTION = 300
 const ORDER_STEP = 1024
 const MIN_ORDER_GAP = 0.000001
 const BATCH_SIZE = 450
@@ -38,13 +39,14 @@ export function publicCollectionIndexId(ownerUid, collectionId) {
   return `${ownerUid}_${collectionId}`
 }
 
-async function getUserPrivateFlag(userId) {
-  try {
-    const snap = await getDoc(doc(db, 'users', userId))
-    return snap.exists() && snap.data().profileVisibility === 'private'
-  } catch {
-    return false
-  }
+export function normalizeDescription(value) {
+  const trimmed = typeof value === 'string' ? value.trim() : ''
+  return trimmed ? trimmed.slice(0, MAX_DESCRIPTION) : null
+}
+
+async function publicIndexProfileData(userId) {
+  const profile = await getUserProfile(userId)
+  return { ownerPrivate: normalizeVisibility(profile?.profileVisibility) === 'private' }
 }
 
 function metaTime(value) {
@@ -107,7 +109,7 @@ async function ensurePublicCollectionIndex(userId, collection) {
   await setDoc(doc(db, 'publicCollections', publicCollectionIndexId(userId, collectionId)), {
     ownerUid: userId,
     collectionId,
-    ownerPrivate: await getUserPrivateFlag(userId),
+    ...await publicIndexProfileData(userId),
   }, { merge: true })
 }
 
@@ -225,7 +227,7 @@ export function useCollections(userId, { unlimited = false } = {}) {
     )
   }
 
-  async function createCollection(name, emoji, visibility = 'private', skillLevel = null, region = null) {
+  async function createCollection(name, emoji, visibility = 'private', skillLevel = null, region = null, description = '') {
     const activeCount = collections.length
     if (activeCount >= maxCollections) {
       throw new Error(`Maximum of ${maxCollections} collections reached`)
@@ -241,6 +243,7 @@ export function useCollections(userId, { unlimited = false } = {}) {
       visibility,
       skillLevel: skillLevel || null,
       region: region || null,
+      description: normalizeDescription(description),
       createdAt: serverTimestamp(),
       metaCount: 0,
       publishedMetaCount: 0,
@@ -253,14 +256,14 @@ export function useCollections(userId, { unlimited = false } = {}) {
       await setDoc(doc(db, 'publicCollections', publicCollectionIndexId(userId, docRef.id)), {
         ownerUid: userId,
         collectionId: docRef.id,
-        ownerPrivate: await getUserPrivateFlag(userId),
+        ...await publicIndexProfileData(userId),
       })
     }
 
     return docRef.id
   }
 
-  async function renameCollection(collectionId, newName, emoji, visibility, skillLevel = null, region = null) {
+  async function renameCollection(collectionId, newName, emoji, visibility, skillLevel = null, region = null, description) {
     if (isNameTaken(newName, collectionId)) {
       throw new Error('A collection with this name already exists')
     }
@@ -272,13 +275,14 @@ export function useCollections(userId, { unlimited = false } = {}) {
     }
     if (emoji !== undefined) updates.emoji = emoji || null
     if (visibility !== undefined) updates.visibility = visibility
+    if (description !== undefined) updates.description = normalizeDescription(description)
     await updateDoc(doc(db, 'users', userId, 'collections', collectionId), updates)
     const indexRef = doc(db, 'publicCollections', publicCollectionIndexId(userId, collectionId))
     if (visibility === 'public') {
       await setDoc(indexRef, {
         ownerUid: userId,
         collectionId,
-        ownerPrivate: await getUserPrivateFlag(userId),
+        ...await publicIndexProfileData(userId),
       }, { merge: true })
     } else {
       await deleteDoc(indexRef)
@@ -426,14 +430,40 @@ export function useCollections(userId, { unlimited = false } = {}) {
   }
 }
 
+async function findUidByLegacyUsernameLink(collectionName) {
+  const snap = await getDocs(collection(db, 'publicCollections'))
+  const matches = []
+  for (const entry of snap.docs) {
+    const data = entry.data()
+    if (data.ownerPrivate === true || !data.ownerUid || !data.collectionId) continue
+    try {
+      const colSnap = await getDoc(doc(db, 'users', data.ownerUid, 'collections', data.collectionId))
+      if (!colSnap.exists()) continue
+      const col = colSnap.data()
+      if (col.visibility !== 'public' || col.deletedAt) continue
+      if (col.name.toLowerCase() !== collectionName.toLowerCase()) continue
+      matches.push(data.ownerUid)
+    } catch {}
+  }
+  return matches.length === 1 ? matches[0] : null
+}
+
 export async function resolveCollectionPath(username, collectionName) {
   let owner = null
   try {
     owner = await getUserByPathSegment(username)
   } catch {}
 
-  const candidates = [...new Set([owner?.uid, username].filter(Boolean))]
-  for (const uid of candidates) {
+  const candidates = [owner?.uid, username].filter(Boolean)
+  if (!owner) {
+    try {
+      const legacyUid = await findUidByLegacyUsernameLink(collectionName)
+      if (legacyUid) candidates.unshift(legacyUid)
+    } catch {}
+  }
+
+  const uniqueCandidates = [...new Set(candidates)]
+  for (const uid of uniqueCandidates) {
     const snap = await getDocs(query(collection(db, 'users', uid, 'collections')))
     const match = snap.docs.find((d) => {
       const data = d.data()
@@ -457,6 +487,7 @@ export async function resolveCollectionPath(username, collectionName) {
     }
     const ownerPrivate = indexData?.ownerPrivate === true
       || ownerProfile?.profileVisibility === 'private'
+      || (!ownerProfile && Boolean(indexData))
 
     return {
       uid,

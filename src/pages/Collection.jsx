@@ -41,6 +41,7 @@ export default function Collection() {
   const [renameError, setRenameError] = useState('')
   const [renameSkillLevel, setRenameSkillLevel] = useState(null)
   const [renameRegion, setRenameRegion] = useState(null)
+  const [renameDescription, setRenameDescription] = useState('')
   const [publicCollection, setPublicCollection] = useState(null)
   const [ownerPrivate, setOwnerPrivate] = useState(false)
   const [search, setSearch] = useState('')
@@ -220,6 +221,7 @@ export default function Collection() {
     setRenameVisibility(collection.visibility || 'private')
     setRenameSkillLevel(collection.skillLevel || null)
     setRenameRegion(collection.region || null)
+    setRenameDescription(collection.description || '')
     setRenameError('')
     setShowRename(true)
   }
@@ -228,7 +230,7 @@ export default function Collection() {
     e.preventDefault()
     if (!renameValue.trim()) return
     try {
-      await renameCollection(collectionId, renameValue.trim(), renameEmoji, renameVisibility, renameSkillLevel, renameRegion)
+      await renameCollection(collectionId, renameValue.trim(), renameEmoji, renameVisibility, renameSkillLevel, renameRegion, renameDescription)
       setShowRename(false)
       const segment = userProfile?.profileVisibility === 'private' ? user.uid : username
       navigate(`/${segment}/${renameValue.trim()}`, { replace: true })
@@ -320,7 +322,7 @@ export default function Collection() {
           </div>
           <div className="flex justify-end">
             <span className="text-xs tabular-nums text-[var(--color-ink-faint)]">
-              {Number.isFinite(maxMetas)
+              {canEdit && Number.isFinite(maxMetas)
                 ? `${metas.length}/${maxMetas}`
                 : `${metas.length} ${metas.length === 1 ? 'meta' : 'metas'}`}
             </span>
@@ -429,7 +431,7 @@ export default function Collection() {
       </main>
 
       {metas.length > 2 && (
-        <div className="fixed top-20 right-4 sm:right-6 z-20">
+        <div className="fixed top-16 right-3 sm:right-4 z-20">
           <div className="relative">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-faint)] pointer-events-none">
               <circle cx="11" cy="11" r="8"/>
@@ -495,6 +497,8 @@ export default function Collection() {
                 onSkillLevelChange={setRenameSkillLevel}
                 region={renameRegion}
                 onRegionChange={setRenameRegion}
+                description={renameDescription}
+                onDescriptionChange={setRenameDescription}
                 required={renameVisibility === 'public'}
               />
               <div>
@@ -541,7 +545,7 @@ export default function Collection() {
               </div>
               <Button
                 type="submit"
-                disabled={!renameValue.trim() || (renameValue.trim() === collection.name && renameEmoji === (collection.emoji || '') && renameVisibility === (collection.visibility || 'private') && renameSkillLevel === (collection.skillLevel || null) && renameRegion === (collection.region || null)) || (renameVisibility === 'public' && (!renameSkillLevel || !renameRegion))}
+                disabled={!renameValue.trim() || (renameValue.trim() === collection.name && renameEmoji === (collection.emoji || '') && renameVisibility === (collection.visibility || 'private') && renameSkillLevel === (collection.skillLevel || null) && renameRegion === (collection.region || null) && renameDescription === (collection.description || '')) || (renameVisibility === 'public' && (!renameSkillLevel || !renameRegion))}
                 className="w-full"
               >
                 Save
@@ -568,6 +572,12 @@ export default function Collection() {
               <p className="text-xs text-[var(--color-ink-faint)] mt-0.5">by {ownerLabel}</p>
             </div>
           </div>
+          {collection.description && (
+            <div>
+              <p className="eyebrow text-[var(--color-ink-faint)] mb-2">Description</p>
+              <p className="text-sm leading-relaxed text-[var(--color-ink-muted)] whitespace-pre-line">{collection.description}</p>
+            </div>
+          )}
           <dl className="border border-[var(--color-border)] rounded-md p-4 space-y-3">
             <dt className="text-xs font-medium text-[var(--color-ink-muted)] uppercase tracking-wider">
               Collection details

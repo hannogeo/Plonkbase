@@ -61,12 +61,13 @@ export function useDiscover() {
           if (data.visibility !== 'public' || data.deletedAt) return null
 
           let ownerProfile = null
-          if (!ownerPrivate) {
+          let isPrivate = ownerPrivate === true
+          if (!isPrivate) {
             ownerProfile = await getUserProfile(ownerUid)
-            if (!ownerProfile) return null
+            // A stale index flag must not hide a public collection. If the
+            // profile cannot be read, treat it as private and use the UID.
+            isPrivate = !ownerProfile || ownerProfile.profileVisibility === 'private'
           }
-
-          const isPrivate = ownerPrivate === true || ownerProfile?.profileVisibility === 'private'
           return {
             id: collectionId,
             ...data,

@@ -1,15 +1,15 @@
 import { useCallback, useState } from 'react'
 
-const STORAGE_KEY = 'plonkbase:layout'
+const STORAGE_KEY = 'plonkbase:layout:v2'
 const LAYOUTS = ['list', 'cards']
 
 export function useLayoutPreference() {
   const [layout, setLayoutState] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY)
-      return LAYOUTS.includes(saved) ? saved : 'cards'
+      return LAYOUTS.includes(saved) ? saved : 'list'
     } catch {
-      return 'cards'
+      return 'list'
     }
   })
 

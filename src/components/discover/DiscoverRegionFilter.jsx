@@ -108,7 +108,10 @@ export default function DiscoverRegionFilter({ value, onChange }) {
               <span className="truncate">{getRegion(value).name}</span>
             </>
           ) : value?.endsWith(CONTINENT_SUFFIX) ? (
-            <span className="truncate">{getLabel(value)}</span>
+            <>
+              <Flag code={value.replace(CONTINENT_SUFFIX, '')} />
+              <span className="truncate">{getLabel(value)}</span>
+            </>
           ) : (
             'All regions'
           )}
@@ -195,7 +198,7 @@ export default function DiscoverRegionFilter({ value, onChange }) {
                         : 'text-[var(--color-ink)] hover:bg-[var(--color-border)]/30'
                     }`}
                   >
-                    <Flag code={WORLD.code} />
+                    <Flag code={c.code.replace(CONTINENT_SUFFIX, '')} />
                     <span className="truncate">{c.name}</span>
                   </button>
                 ))}

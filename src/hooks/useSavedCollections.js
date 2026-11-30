@@ -77,6 +77,7 @@ export function useSavedCollections(userId) {
       visibility: collection.visibility || 'public',
       skillLevel: collection.skillLevel || null,
       region: collection.region || null,
+      description: collection.description || null,
       metaCount: collection.metaCount || 0,
       publishedMetaCount: collection.publishedMetaCount ?? collection.metaCount ?? 0,
       savedAt: serverTimestamp(),
